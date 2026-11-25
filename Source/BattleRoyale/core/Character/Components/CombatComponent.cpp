@@ -49,7 +49,7 @@ void UCombatComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
-	DOREPLIFETIME(UCombatComponent, mIsAiming);
+	DOREPLIFETIME(ThisClass, mIsAiming);
 }
 
 void UCombatComponent::BeginPlay()

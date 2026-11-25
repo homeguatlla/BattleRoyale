@@ -17,7 +17,7 @@ void UAttributeSetSpeed::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
-	DOREPLIFETIME_CONDITION_NOTIFY(UAttributeSetSpeed, MaxSpeed, COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(ThisClass, MaxSpeed, COND_None, REPNOTIFY_Always);
 }
 
 void UAttributeSetSpeed::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)

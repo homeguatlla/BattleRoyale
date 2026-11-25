@@ -233,9 +233,9 @@ void ACharacterBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
-	DOREPLIFETIME(ACharacterBase, mControlRotation);
-	DOREPLIFETIME(ACharacterBase, CombatComponent);
-	DOREPLIFETIME(ACharacterBase, InventoryComponent);
+	DOREPLIFETIME(ThisClass, mControlRotation);
+	DOREPLIFETIME(ThisClass, CombatComponent);
+	DOREPLIFETIME(ThisClass, InventoryComponent);
 }
 
 void ACharacterBase::BindAbilityActivationToInputComponent() const

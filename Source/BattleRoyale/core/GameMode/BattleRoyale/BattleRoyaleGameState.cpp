@@ -52,7 +52,7 @@ void ABattleRoyaleGameState::Tick(float DeltaSeconds)
 void ABattleRoyaleGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME(ABattleRoyaleGameState, mInitialCountdownTime);
+	DOREPLIFETIME(ThisClass, mInitialCountdownTime);
 }
 
 void ABattleRoyaleGameState::AddStatesMachineServer(

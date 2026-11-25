@@ -24,6 +24,6 @@ bool UInventoryArrayItem::ReplicateSubobjects(UActorChannel* Channel, FOutBunch*
 void UInventoryArrayItem::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME(UInventoryArrayItem, mID);
-	DOREPLIFETIME(UInventoryArrayItem, mInventoryItem);
+	DOREPLIFETIME(ThisClass, mID);
+	DOREPLIFETIME(ThisClass, mInventoryItem);
 }

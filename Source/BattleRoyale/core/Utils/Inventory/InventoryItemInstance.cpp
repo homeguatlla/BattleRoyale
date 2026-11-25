@@ -22,9 +22,9 @@ void UInventoryItemInstance::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 {
 	UObject::GetLifetimeReplicatedProps(OutLifetimeProps);
 
-	DOREPLIFETIME(UInventoryItemInstance, mStaticDataClass);
-	DOREPLIFETIME(UInventoryItemInstance, mValue1);
-	DOREPLIFETIME(UInventoryItemInstance, mValue2);
+	DOREPLIFETIME(ThisClass, mStaticDataClass);
+	DOREPLIFETIME(ThisClass, mValue1);
+	DOREPLIFETIME(ThisClass, mValue2);
 }
 
 

@@ -52,8 +52,8 @@ void APickableObjectBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
-	DOREPLIFETIME(APickableObjectBase, State);
-	DOREPLIFETIME(APickableObjectBase, Value);
+	DOREPLIFETIME(ThisClass, State);
+	DOREPLIFETIME(ThisClass, Value);
 }
 
 // Called when the game starts or when spawned

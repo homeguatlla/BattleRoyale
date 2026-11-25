@@ -115,7 +115,7 @@ UInventoryArrayItem* UInventoryArray::GetItemByIndex(int index) const
 void UInventoryArray::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME(UInventoryArray, mItems);
+	DOREPLIFETIME(ThisClass, mItems);
 }
 
 bool UInventoryArray::ReplicateSubobjects(UActorChannel* Channel, FOutBunch* Bunch, FReplicationFlags* RepFlags)
