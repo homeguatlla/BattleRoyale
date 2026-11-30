@@ -1,6 +1,6 @@
 """
 Creates /Game/Core/UI/Visor/M_VisorCylinder, the RetainerBox effect material for the visor HUD
-(UVisorPrototype technique 3).
+(UVisorLayer).
 
 The HUD is drawn by Slate in 2D (exact colours, native resolution, after tonemapping) and this
 material re-projects it as if it were printed on a cylinder in front of the camera, which is

@@ -11,7 +11,7 @@
 #include "NetworkHUD.h"
 #include "BattleRoyaleHUD.generated.h"
 
-class UVisorPrototype;
+class UVisorLayer;
 
 
 UCLASS()
@@ -55,24 +55,34 @@ public:
 	UPROPERTY()
 	UUserWidget* mNetworkWidget;
 
-	// Visor prototype console commands (see UVisorPrototype)
+	// Helmet visor every visor module (UVisorModuleWidget) of the HUD widget lists is drawn on.
+	UPROPERTY(EditAnywhere, Category = "Visor HUD")
+	TSubclassOf<UVisorLayer> VisorLayerClass;
+
+	// Widgets inside the legacy character HUD already replaced by a visor module (e.g. its health panel);
+	// they are collapsed while the visor is shown.
+	UPROPERTY(EditAnywhere, Category = "Visor HUD")
+	TArray<FName> LegacyWidgetsReplacedByVisor;
+
+	ABattleRoyaleHUD();
+
+	// Visor HUD console commands
+	// Shows/hides the visor, restoring the legacy widgets it replaces, to compare both HUDs.
 	UFUNCTION(Exec)
-	void VisorPrototype(int32 mode);
+	void ToggleVisorHUD();
 	UFUNCTION(Exec)
-	void VisorTune(float arcAngle, float distance);
-	UFUNCTION(Exec)
-	void VisorWarp(float curvature, float scanlines, float aberration);
-	UFUNCTION(Exec)
-	void VisorHealth(float health);
+	void VisorArc(float arcAngle);
 	UFUNCTION(Exec)
 	void VisorGlow(float strength, float radius);
+	UFUNCTION(Exec)
+	void VisorHealth(float health);
 
 protected:
 	virtual void BeginPlay() override;
 
 private:
-	template<class THUDClass>
-	THUDClass* CreateHUD(TArray<TSubclassOf<UUserWidget>> widgetClasses);
+	template<class THUDClass, typename... TArgs>
+	THUDClass* CreateHUD(TArray<TSubclassOf<UUserWidget>> widgetClasses, TArgs&&... extraArgs);
 	template<class THUDClass>
 	THUDClass* CreateHUD(int param, TArray<TSubclassOf<UUserWidget>> widgetClasses);
 	
@@ -90,12 +100,11 @@ private:
 	ANetworkHUD* mNetworkHUD = nullptr;
 
 	UPROPERTY()
-	UVisorPrototype* mVisorPrototype = nullptr;
-	UVisorPrototype* GetVisorPrototype();
+	UVisorLayer* mVisorLayer = nullptr;
 };
 
-template<class THUDClass>
-THUDClass* ABattleRoyaleHUD::CreateHUD(TArray<TSubclassOf<UUserWidget>> widgetClasses)
+template<class THUDClass, typename... TArgs>
+THUDClass* ABattleRoyaleHUD::CreateHUD(TArray<TSubclassOf<UUserWidget>> widgetClasses, TArgs&&... extraArgs)
 {
 	FActorSpawnParameters spawnInfo;
 	spawnInfo.Owner = this;
@@ -106,7 +115,7 @@ THUDClass* ABattleRoyaleHUD::CreateHUD(TArray<TSubclassOf<UUserWidget>> widgetCl
 		FVector::ZeroVector,
 		FRotator::ZeroRotator,
 		spawnInfo);
-	instance->Initialize(0, GetOwningPlayerController(), widgetClasses);
+	instance->Initialize(0, GetOwningPlayerController(), widgetClasses, Forward<TArgs>(extraArgs)...);
 	return instance;
 }
 

@@ -12,6 +12,6 @@ class IHealthHUD
 	GENERATED_BODY()
 
 public:
-	UFUNCTION(BlueprintCallable, BlueprintImplementableEvent, Category = "Health")
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Health")
 	void OnRefreshHealth(float health);
 };

@@ -2,14 +2,11 @@
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
-#include "Components/CanvasPanel.h"
-#include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/ProgressBar.h"
-#include "Components/ScaleBox.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -17,11 +14,8 @@
 #include "Engine/FontFace.h"
 #include "Fonts/CompositeFont.h"
 #include "GameFramework/PlayerState.h"
-#include "Kismet/GameplayStatics.h"
 #include "Styling/CoreStyle.h"
 #include "TimerManager.h"
-#include "BattleRoyale/BattleRoyaleGameInstance.h"
-#include "BattleRoyale/core/Utils/EventDispatcher.h"
 #include "BattleRoyale/core/Character/ICharacter.h"
 
 namespace
@@ -84,6 +78,14 @@ namespace
 	}
 }
 
+UVisorHealthWidget::UVisorHealthWidget(const FObjectInitializer& objectInitializer) : Super(objectInitializer)
+{
+	// Bottom-left corner of the visor.
+	Anchors = FAnchors(0.0f, 1.0f);
+	Alignment = FVector2D(0.0f, 1.0f);
+	Position = FVector2D(32.0f, -32.0f);
+}
+
 TSharedRef<SWidget> UVisorHealthWidget::RebuildWidget()
 {
 	if (!WidgetTree)
@@ -99,27 +101,11 @@ TSharedRef<SWidget> UVisorHealthWidget::RebuildWidget()
 
 void UVisorHealthWidget::BuildTree()
 {
-	mScaleBox = WidgetTree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), TEXT("Supersample"));
-	mScaleBox->SetStretch(EStretch::UserSpecified);
-	mScaleBox->SetUserSpecifiedScale(mSupersample);
-	WidgetTree->RootWidget = mScaleBox;
-
-	mLogicalSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("LogicalSize"));
-	mLogicalSizeBox->SetWidthOverride(mLogicalSize.X);
-	mLogicalSizeBox->SetHeightOverride(mLogicalSize.Y);
-	mScaleBox->AddChild(mLogicalSizeBox);
-
-	UCanvasPanel* root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("Root"));
-	mLogicalSizeBox->AddChild(root);
-
+	// Only the module itself: its placement comes from UVisorModuleWidget and UVisorLayer.
 	USizeBox* moduleSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("ModuleSize"));
 	moduleSize->SetWidthOverride(MODULE_SIZE.X);
 	moduleSize->SetHeightOverride(MODULE_SIZE.Y);
-	UCanvasPanelSlot* moduleSlot = root->AddChildToCanvas(moduleSize);
-	moduleSlot->SetAnchors(FAnchors(0.0f, 1.0f));
-	moduleSlot->SetAlignment(FVector2D(0.0f, 1.0f));
-	moduleSlot->SetPosition(FVector2D(32.0f, -32.0f));
-	moduleSlot->SetAutoSize(true);
+	WidgetTree->RootWidget = moduleSize;
 
 	UOverlay* overlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("ModuleOverlay"));
 	moduleSize->AddChild(overlay);
@@ -210,7 +196,7 @@ void UVisorHealthWidget::BuildTree()
 	barStyle.MarqueeImage = barStyle.FillImage;
 	mHealthBar->SetWidgetStyle(barStyle);
 
-	SetHealth(mHealth);
+	RefreshHealth(mHealth, false);
 }
 
 void UVisorHealthWidget::ApplyStyle()
@@ -247,27 +233,14 @@ void UVisorHealthWidget::ApplyStyle()
 	mCriticalTag->SetVisibility(isCritical ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 }
 
-void UVisorHealthWidget::SetSupersample(float scale, const FVector2D& logicalSize)
+void UVisorHealthWidget::OnRefreshHealth_Implementation(float health)
 {
-	mSupersample = FMath::Max(scale, 0.1f);
-	mLogicalSize = logicalSize;
-	if (mScaleBox)
-	{
-		mScaleBox->SetUserSpecifiedScale(mSupersample);
-		mLogicalSizeBox->SetWidthOverride(mLogicalSize.X);
-		mLogicalSizeBox->SetHeightOverride(mLogicalSize.Y);
-	}
+	RefreshHealth(health, true);
 }
 
-void UVisorHealthWidget::SetAccentColor(const FLinearColor& accent)
+void UVisorHealthWidget::RefreshHealth(float health, bool isDamageFlashAllowed)
 {
-	mAccent = accent;
-	ApplyStyle();
-}
-
-void UVisorHealthWidget::SetHealth(float health)
-{
-	if (health < mHealth)
+	if (isDamageFlashAllowed && health < mHealth)
 	{
 		mDamageFlash = 1.0f;
 	}
@@ -305,13 +278,7 @@ void UVisorHealthWidget::NativeConstruct()
 	// Health is only broadcast on change, so start from the pawn's current value (without a flash).
 	if (const IICharacter* character = Cast<IICharacter>(playerController ? playerController->GetPawn() : nullptr))
 	{
-		SetHealth(character->GetCurrentHealth());
-		mDamageFlash = 0.0f;
-	}
-
-	if (const auto gameInstance = Cast<UBattleRoyaleGameInstance>(UGameplayStatics::GetGameInstance(GetWorld())))
-	{
-		gameInstance->GetEventDispatcher()->OnRefreshHealth.AddUniqueDynamic(this, &ThisClass::OnRefreshHealth);
+		RefreshHealth(character->GetCurrentHealth(), false);
 	}
 
 	if (const UWorld* world = GetWorld())
@@ -322,19 +289,10 @@ void UVisorHealthWidget::NativeConstruct()
 
 void UVisorHealthWidget::NativeDestruct()
 {
-	if (const auto gameInstance = Cast<UBattleRoyaleGameInstance>(UGameplayStatics::GetGameInstance(GetWorld())))
-	{
-		gameInstance->GetEventDispatcher()->OnRefreshHealth.RemoveDynamic(this, &ThisClass::OnRefreshHealth);
-	}
 	if (const UWorld* world = GetWorld())
 	{
 		world->GetTimerManager().ClearTimer(mVisualsTimer);
 	}
 
 	Super::NativeDestruct();
-}
-
-void UVisorHealthWidget::OnRefreshHealth(float health)
-{
-	SetHealth(health);
 }

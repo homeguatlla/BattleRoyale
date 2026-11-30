@@ -10,10 +10,12 @@
 #include "BattleRoyale/BattleRoyaleGameInstance.h"
 #include "BattleRoyale/core/Utils/UtilsLibrary.h"
 #include "Kismet/GameplayStatics.h"
+#include "Visor/VisorLayer.h"
+#include "Visor/VisorModuleWidget.h"
 
 const FString CHARACTER_HUD_NAME("CharacterHUD");
 
-ACharacterHUD::ACharacterHUD() : mHUDWidget(nullptr)
+ACharacterHUD::ACharacterHUD()
 {
 
 }
@@ -21,15 +23,72 @@ ACharacterHUD::ACharacterHUD() : mHUDWidget(nullptr)
 void ACharacterHUD::Initialize(
 	int hudIndex, 
 	APlayerController* playerController, 
-	TArray<TSubclassOf<UUserWidget>> widgetsClasses)
+	TArray<TSubclassOf<UUserWidget>> widgetsClasses,
+	UVisorLayer* visorLayer)
 {
-	mHUDWidget = utils::UtilsLibrary::CreateHUDFromClass<UUserWidget>(
-		hudIndex, 
-		CHARACTER_HUD_NAME,
-		playerController,
-		widgetsClasses[0]);
+	for (const TSubclassOf<UUserWidget>& widgetClass : widgetsClasses)
+	{
+		if (!widgetClass)
+		{
+			continue;
+		}
+
+		const bool isVisorModule = visorLayer && widgetClass->IsChildOf(UVisorModuleWidget::StaticClass());
+		UUserWidget* widget = utils::UtilsLibrary::CreateHUDFromClass<UUserWidget>(
+			hudIndex, 
+			CHARACTER_HUD_NAME,
+			playerController,
+			widgetClass,
+			!isVisorModule);
+
+		if (isVisorModule)
+		{
+			visorLayer->AddModule(Cast<UVisorModuleWidget>(widget));
+		}
+		mHUDWidgets.Add(widget);
+	}
 
 	BindToDelegate();
+}
+
+void ACharacterHUD::CollapseWidgets(const TArray<FName>& widgetNames)
+{
+	for (const FName& widgetName : widgetNames)
+	{
+		UWidget* foundWidget = nullptr;
+		for (const UUserWidget* hudWidget : mHUDWidgets)
+		{
+			foundWidget = hudWidget ? hudWidget->GetWidgetFromName(widgetName) : nullptr;
+			if (foundWidget)
+			{
+				break;
+			}
+		}
+
+		if (!foundWidget)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("ACharacterHUD::CollapseWidgets widget '%s' not found"), *widgetName.ToString());
+			continue;
+		}
+		if (!mCollapsedWidgets.Contains(foundWidget))
+		{
+			mCollapsedWidgets.Add(foundWidget, foundWidget->GetVisibility());
+		}
+		foundWidget->SetVisibility(ESlateVisibility::Collapsed);
+		UE_LOG(LogTemp, Log, TEXT("ACharacterHUD::CollapseWidgets collapsed %s (%s)"), *widgetName.ToString(), *foundWidget->GetClass()->GetName());
+	}
+}
+
+void ACharacterHUD::RestoreCollapsedWidgets()
+{
+	for (const TPair<UWidget*, ESlateVisibility>& entry : mCollapsedWidgets)
+	{
+		if (entry.Key)
+		{
+			entry.Key->SetVisibility(entry.Value);
+		}
+	}
+	mCollapsedWidgets.Reset();
 }
 
 void ACharacterHUD::BindToDelegate()
@@ -60,101 +119,96 @@ void ACharacterHUD::BindToDelegate()
 
 void ACharacterHUD::OnEquippedWeapon(TScriptInterface<IWeapon> weapon)
 {
-	if (mHUDWidget->GetClass()->ImplementsInterface(UWeaponHUD::StaticClass()))
+	ForEachWidgetImplementing(UWeaponHUD::StaticClass(), [&weapon](UUserWidget* widget)
 	{
-		IWeaponHUD::Execute_OnEquippedWeapon(mHUDWidget, weapon->GetCrosshairWidget());
-	}
+		IWeaponHUD::Execute_OnEquippedWeapon(widget, weapon->GetCrosshairWidget());
+	});
 }
 
 void ACharacterHUD::OnUnEquippedWeapon()
 {
-	if (mHUDWidget->GetClass()->ImplementsInterface(UWeaponHUD::StaticClass()))
+	ForEachWidgetImplementing(UWeaponHUD::StaticClass(), [](UUserWidget* widget)
 	{
-		IWeaponHUD::Execute_OnUnEquippedWeapon(mHUDWidget);
-	}
+		IWeaponHUD::Execute_OnUnEquippedWeapon(widget);
+	});
 }
 
 void ACharacterHUD::OnRefreshCrosshair(float spread, AActor* targetActor, bool isAiming, bool isMagazineAlmostEmpty)
 {
-	if (mHUDWidget->GetClass()->ImplementsInterface(UPlayerHUD::StaticClass()))
+	ForEachWidgetImplementing(UPlayerHUD::StaticClass(), [&](UUserWidget* widget)
 	{
-		IPlayerHUD::Execute_OnRefreshCrosshair(mHUDWidget, spread, targetActor, isAiming, isMagazineAlmostEmpty);
-	}
+		IPlayerHUD::Execute_OnRefreshCrosshair(widget, spread, targetActor, isAiming, isMagazineAlmostEmpty);
+	});
 }
 
 void ACharacterHUD::OnRefreshHealthReceived(float health)
 {
-	//TODO esto se puede poner,
-	//if(mHUDWidget->Implements<UHealthHUD>()), esto no funciona. Googlear a ver porque.
-	
-	
-	if (mHUDWidget->GetClass()->ImplementsInterface(UHealthHUD::StaticClass()))
+	ForEachWidgetImplementing(UHealthHUD::StaticClass(), [health](UUserWidget* widget)
 	{
-		IHealthHUD::Execute_OnRefreshHealth(mHUDWidget, health);
-	}
+		IHealthHUD::Execute_OnRefreshHealth(widget, health);
+	});
 }
 
 void ACharacterHUD::OnRefreshAmmo(int32 ammo, int32 magazineCapacity)
 {
-	if (mHUDWidget->GetClass()->ImplementsInterface(UWeaponHUD::StaticClass()))
+	ForEachWidgetImplementing(UWeaponHUD::StaticClass(), [ammo, magazineCapacity](UUserWidget* widget)
 	{
-		IWeaponHUD::Execute_OnRefreshAmmo(mHUDWidget, ammo, magazineCapacity);
-	}
+		IWeaponHUD::Execute_OnRefreshAmmo(widget, ammo, magazineCapacity);
+	});
 }
 
 void ACharacterHUD::OnRefreshTotalAmmo(int32 totalAmmo)
 {
-	if (mHUDWidget->GetClass()->ImplementsInterface(UPlayerHUD::StaticClass()))
+	ForEachWidgetImplementing(UPlayerHUD::StaticClass(), [totalAmmo](UUserWidget* widget)
 	{
-		IPlayerHUD::Execute_OnRefreshTotalAmmo(mHUDWidget, totalAmmo);
-	}
+		IPlayerHUD::Execute_OnRefreshTotalAmmo(widget, totalAmmo);
+	});
 }
 
 void ACharacterHUD::OnPlayerDead()
 {
-	if(mHUDWidget->GetClass()->ImplementsInterface(UPlayerHUD::StaticClass()))
+	ForEachWidgetImplementing(UPlayerHUD::StaticClass(), [](UUserWidget* widget)
 	{
-		IPlayerHUD::Execute_OnPlayerDead(mHUDWidget);
-	}
+		IPlayerHUD::Execute_OnPlayerDead(widget);
+	});
 }
 
 void ACharacterHUD::OnRefreshNumKills(int numKills)
 {
-	if(mHUDWidget->GetClass()->ImplementsInterface(UPlayerHUD::StaticClass()))
+	ForEachWidgetImplementing(UPlayerHUD::StaticClass(), [numKills](UUserWidget* widget)
 	{
-		IPlayerHUD::Execute_OnRefreshNumKills(mHUDWidget, numKills);
-	}
+		IPlayerHUD::Execute_OnRefreshNumKills(widget, numKills);
+	});
 }
 
 void ACharacterHUD::OnGameStarted()
 {
-	if(mHUDWidget->GetClass()->ImplementsInterface(UGameHUD::StaticClass()))
+	ForEachWidgetImplementing(UGameHUD::StaticClass(), [](UUserWidget* widget)
 	{
-		IGameHUD::Execute_OnGameStarted(mHUDWidget);
-	}
+		IGameHUD::Execute_OnGameStarted(widget);
+	});
 }
 
 void ACharacterHUD::OnInitializeSkills(const TArray<FSkillData>& skills)
 {
-	if(mHUDWidget->GetClass()->ImplementsInterface(USkillsHUD::StaticClass()))
+	ForEachWidgetImplementing(USkillsHUD::StaticClass(), [&skills](UUserWidget* widget)
 	{
-		ISkillsHUD::Execute_OnInitializeSkills(mHUDWidget, skills);
-	}
+		ISkillsHUD::Execute_OnInitializeSkills(widget, skills);
+	});
 }
 
 void ACharacterHUD::OnStartSkillCoolDown(const FGameplayTag& skillTag)
 {
-	if(mHUDWidget->GetClass()->ImplementsInterface(USkillsHUD::StaticClass()))
+	ForEachWidgetImplementing(USkillsHUD::StaticClass(), [&skillTag](UUserWidget* widget)
 	{
-		ISkillsHUD::Execute_OnStartSkillCooldown(mHUDWidget, skillTag);
-	}
+		ISkillsHUD::Execute_OnStartSkillCooldown(widget, skillTag);
+	});
 }
 
 void ACharacterHUD::OnStopSkillCoolDown(const FGameplayTag& skillTag)
 {
-	if(mHUDWidget->GetClass()->ImplementsInterface(USkillsHUD::StaticClass()))
+	ForEachWidgetImplementing(USkillsHUD::StaticClass(), [&skillTag](UUserWidget* widget)
 	{
-		ISkillsHUD::Execute_OnStopSkillCooldown(mHUDWidget, skillTag);
-	}
+		ISkillsHUD::Execute_OnStopSkillCooldown(widget, skillTag);
+	});
 }
-

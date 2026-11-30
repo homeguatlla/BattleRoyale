@@ -1,36 +1,33 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "VisorModuleWidget.h"
+#include "BattleRoyale/core/HUD/IHealthHUD.h"
 #include "VisorHealthWidget.generated.h"
 
 class UBorder;
-class UScaleBox;
-class USizeBox;
 class UTextBlock;
 class UProgressBar;
 
 /**
- * Prototype of the new helmet-hologram health module.
+ * Health module of the helmet visor, fed by ACharacterHUD through IHealthHUD.
  * The widget tree is built in code so it can be tested without any Widget Blueprint.
  *
  * The panel gets louder as health drops: blue (healthy) -> amber (hurt) -> red (critical, pulsing,
  * CRÍTICA tag), and flashes every time damage is taken.
  */
 UCLASS()
-class BATTLEROYALE_API UVisorHealthWidget : public UUserWidget
+class BATTLEROYALE_API UVisorHealthWidget : public UVisorModuleWidget, public IHealthHUD
 {
 	GENERATED_BODY()
 
 public:
-	void SetHealth(float health);
-	void SetAccentColor(const FLinearColor& accent);
-	// Lays the widget out at logicalSize and renders it scale times bigger, so a render target
-	// of logicalSize * scale is supersampled when it is projected on the visor.
-	void SetSupersample(float scale, const FVector2D& logicalSize);
-
 	UPROPERTY(EditAnywhere, Category = "Visor")
 	float MaxHealth = 100.0f;
+
+	UVisorHealthWidget(const FObjectInitializer& objectInitializer);
+
+	virtual void OnRefreshHealth_Implementation(float health) override;
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -41,14 +38,8 @@ private:
 	void BuildTree();
 	void ApplyStyle();
 	void TickVisuals();
+	void RefreshHealth(float health, bool isDamageFlashAllowed);
 
-	UFUNCTION()
-	void OnRefreshHealth(float health);
-
-	UPROPERTY()
-	UScaleBox* mScaleBox = nullptr;
-	UPROPERTY()
-	USizeBox* mLogicalSizeBox = nullptr;
 	UPROPERTY()
 	UBorder* mGlowBorder = nullptr;
 	UPROPERTY()
@@ -66,8 +57,6 @@ private:
 
 	FLinearColor mAccent = FLinearColor::FromSRGBColor(FColor(0x38, 0xE1, 0xFF));
 	float mHealth = 100.0f;
-	float mSupersample = 1.0f;
-	FVector2D mLogicalSize = FVector2D(1920.0f, 1080.0f);
 
 	FTimerHandle mVisualsTimer;
 	float mVisualsTime = 0.0f;

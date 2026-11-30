@@ -7,8 +7,13 @@
 #include "Blueprint/UserWidget.h"
 #include "CharacterHUD.generated.h"
 
+class UVisorLayer;
+
 /**
- * Basic character HUD
+ * Basic character HUD.
+ * Owns one widget per class in its widget list and forwards every game event to each widget that
+ * implements the matching I*HUD interface. Visor modules (UVisorModuleWidget) are placed on the visor
+ * layer; any other widget goes to the viewport.
  */
 
 UCLASS()
@@ -19,10 +24,19 @@ class BATTLEROYALE_API ACharacterHUD : public AActor
 public:
 	ACharacterHUD();
 
-	void Initialize(int hudIndex, APlayerController* playerController, TArray<TSubclassOf<UUserWidget>> CharacterHUDWidgetClasses);
+	void Initialize(int hudIndex, APlayerController* playerController, TArray<TSubclassOf<UUserWidget>> CharacterHUDWidgetClasses, UVisorLayer* visorLayer);
+
+	// Collapses the named widgets inside the HUD widgets (legacy parts already replaced by a visor module).
+	void CollapseWidgets(const TArray<FName>& widgetNames);
+	// Gives back to every collapsed widget the visibility it had before.
+	void RestoreCollapsedWidgets();
 
 private:
 	void BindToDelegate();
+
+	template<class TFunction>
+	void ForEachWidgetImplementing(const UClass* interfaceClass, TFunction&& function) const;
+
 	UFUNCTION()
 	void OnEquippedWeapon(TScriptInterface<IWeapon> weapon);
 	UFUNCTION()
@@ -47,8 +61,22 @@ private:
 	void OnStartSkillCoolDown(const FGameplayTag& skillTag);
 	UFUNCTION()
 	void OnStopSkillCoolDown(const FGameplayTag& skillTag);
-	
-public:
+
 	UPROPERTY()
-	UUserWidget* mHUDWidget;
+	TArray<UUserWidget*> mHUDWidgets;
+
+	UPROPERTY()
+	TMap<UWidget*, ESlateVisibility> mCollapsedWidgets;
 };
+
+template<class TFunction>
+void ACharacterHUD::ForEachWidgetImplementing(const UClass* interfaceClass, TFunction&& function) const
+{
+	for (UUserWidget* widget : mHUDWidgets)
+	{
+		if (widget && widget->GetClass()->ImplementsInterface(interfaceClass))
+		{
+			function(widget);
+		}
+	}
+}
