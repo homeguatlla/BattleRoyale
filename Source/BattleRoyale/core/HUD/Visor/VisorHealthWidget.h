@@ -55,7 +55,6 @@ private:
 	UPROPERTY()
 	UProgressBar* mHealthBar = nullptr;
 
-	FLinearColor mAccent = FLinearColor::FromSRGBColor(FColor(0x38, 0xE1, 0xFF));
 	float mHealth = 100.0f;
 
 	FTimerHandle mVisualsTimer;

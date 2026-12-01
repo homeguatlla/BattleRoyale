@@ -8,6 +8,7 @@
 #include "ISkillsHUD.h"
 #include "IWeaponHUD.h"
 #include "BattleRoyale/BattleRoyaleGameInstance.h"
+#include "BattleRoyale/core/PickableObjects/IPickupObject.h"
 #include "BattleRoyale/core/Utils/UtilsLibrary.h"
 #include "Kismet/GameplayStatics.h"
 #include "Visor/VisorLayer.h"
@@ -119,9 +120,11 @@ void ACharacterHUD::BindToDelegate()
 
 void ACharacterHUD::OnEquippedWeapon(TScriptInterface<IWeapon> weapon)
 {
-	ForEachWidgetImplementing(UWeaponHUD::StaticClass(), [&weapon](UUserWidget* widget)
+	const IPickupObject* pickupObject = Cast<IPickupObject>(weapon.GetObject());
+	const FName weaponName = pickupObject ? pickupObject->GetPickableName() : NAME_None;
+	ForEachWidgetImplementing(UWeaponHUD::StaticClass(), [&weapon, weaponName](UUserWidget* widget)
 	{
-		IWeaponHUD::Execute_OnEquippedWeapon(widget, weapon->GetCrosshairWidget());
+		IWeaponHUD::Execute_OnEquippedWeapon(widget, weapon->GetCrosshairWidget(), weaponName);
 	});
 }
 
@@ -159,9 +162,9 @@ void ACharacterHUD::OnRefreshAmmo(int32 ammo, int32 magazineCapacity)
 
 void ACharacterHUD::OnRefreshTotalAmmo(int32 totalAmmo)
 {
-	ForEachWidgetImplementing(UPlayerHUD::StaticClass(), [totalAmmo](UUserWidget* widget)
+	ForEachWidgetImplementing(UWeaponHUD::StaticClass(), [totalAmmo](UUserWidget* widget)
 	{
-		IPlayerHUD::Execute_OnRefreshTotalAmmo(widget, totalAmmo);
+		IWeaponHUD::Execute_OnRefreshTotalAmmo(widget, totalAmmo);
 	});
 }
 

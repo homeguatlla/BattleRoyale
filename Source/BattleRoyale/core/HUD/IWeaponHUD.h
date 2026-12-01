@@ -15,10 +15,13 @@ class IWeaponHUD
 	GENERATED_BODY()
 
 public:
-	UFUNCTION(BlueprintCallable, BlueprintImplementableEvent, Category = "Weapon HUD")
-	void OnEquippedWeapon(const TScriptInterface<ICrosshair>& crosshair);
-	UFUNCTION(BlueprintCallable, BlueprintImplementableEvent, Category = "Weapon HUD")
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Weapon HUD")
+	void OnEquippedWeapon(const TScriptInterface<ICrosshair>& crosshair, FName weaponName);
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Weapon HUD")
 	void OnUnEquippedWeapon();
-	UFUNCTION(BlueprintCallable, BlueprintImplementableEvent, Category = "Weapon HUD")
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Weapon HUD")
 	void OnRefreshAmmo(int32 ammo, int32 magazineCapacity);
+	// Ammo of the equipped weapon's type carried outside the magazine.
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Weapon HUD")
+	void OnRefreshTotalAmmo(int32 totalAmmo);
 };

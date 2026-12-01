@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "VisorStyle.h"
 #include "Widgets/Layout/Anchors.h"
 #include "VisorModuleWidget.generated.h"
 
@@ -24,4 +25,8 @@ public:
 	// Offset from the anchor, in screen units.
 	UPROPERTY(EditDefaultsOnly, Category = "Visor|Placement")
 	FVector2D Position = FVector2D::ZeroVector;
+
+protected:
+	// Colour of the current visor mode; every module tints its outline and glow with it.
+	FLinearColor mAccent = visor::ACCENT;
 };

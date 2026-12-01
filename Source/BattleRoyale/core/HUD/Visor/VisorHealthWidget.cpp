@@ -11,17 +11,12 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
-#include "Engine/FontFace.h"
-#include "Fonts/CompositeFont.h"
 #include "GameFramework/PlayerState.h"
-#include "Styling/CoreStyle.h"
 #include "TimerManager.h"
 #include "BattleRoyale/core/Character/ICharacter.h"
 
 namespace
 {
-	const FLinearColor TEXT_MAIN = FLinearColor::FromSRGBColor(FColor(0xE6, 0xFB, 0xFF));
-	const FLinearColor BADGE_TEXT = FLinearColor::FromSRGBColor(FColor(0x04, 0x18, 0x2C));
 	const FVector2D MODULE_SIZE(400.0f, 92.0f);
 
 	// Health states, from the mockups: healthy blue, hurt amber, critical red.
@@ -35,47 +30,6 @@ namespace
 	constexpr float CRITICAL_THRESHOLD = 0.25f;
 	constexpr float VISUALS_RATE = 1.0f / 30.0f;
 	constexpr float DAMAGE_FLASH_DURATION = 0.35f;
-
-	FSlateBrush MakeRoundedBrush(const FLinearColor& fill, const FLinearColor& outline, float outlineWidth, float radius)
-	{
-		FSlateBrush brush;
-		brush.DrawAs = ESlateBrushDrawType::RoundedBox;
-		brush.TintColor = FSlateColor(fill);
-		brush.OutlineSettings = FSlateBrushOutlineSettings(FVector4(radius, radius, radius, radius), FSlateColor(outline), outlineWidth);
-		brush.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
-		return brush;
-	}
-
-	FLinearColor WithAlpha(FLinearColor color, float alpha)
-	{
-		color.A = alpha;
-		return color;
-	}
-
-	// Fonts are imported as Font Face assets by Tools/Visor/import_visor_fonts.py; the composite
-	// font is built here so no Font asset has to be authored. Falls back to the engine font.
-	FSlateFontInfo VisorFont(const TCHAR* faceName, float size)
-	{
-		static TMap<FString, TSharedPtr<const FCompositeFont>> fonts;
-		if (const TSharedPtr<const FCompositeFont>* cached = fonts.Find(faceName))
-		{
-			return FSlateFontInfo(*cached, size, TEXT("Regular"));
-		}
-
-		const FString path = FString::Printf(TEXT("/Game/Fonts/Visor/%s.%s"), faceName, faceName);
-		if (const UFontFace* face = LoadObject<UFontFace>(nullptr, *path))
-		{
-			const TSharedRef<FStandaloneCompositeFont> composite = MakeShared<FStandaloneCompositeFont>();
-			FTypefaceEntry entry(TEXT("Regular"));
-			entry.Font = FFontData(face);
-			composite->DefaultTypeface.Fonts.Add(entry);
-			fonts.Add(faceName, composite);
-			return FSlateFontInfo(composite, size, TEXT("Regular"));
-		}
-
-		UE_LOG(LogTemp, Warning, TEXT("VisorFont: %s not found, run Tools/Visor/import_visor_fonts.py in the editor"), *path);
-		return FCoreStyle::GetDefaultFontStyle("Bold", size);
-	}
 }
 
 UVisorHealthWidget::UVisorHealthWidget(const FObjectInitializer& objectInitializer) : Super(objectInitializer)
@@ -139,8 +93,8 @@ void UVisorHealthWidget::BuildTree()
 
 	UTextBlock* badgeText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("BadgeText"));
 	badgeText->SetText(FText::FromString(TEXT("1")));
-	badgeText->SetFont(VisorFont(TEXT("ChakraPetch-Bold"), 16));
-	badgeText->SetColorAndOpacity(FSlateColor(BADGE_TEXT));
+	badgeText->SetFont(visor::Font(TEXT("ChakraPetch-Bold"), 16));
+	badgeText->SetColorAndOpacity(FSlateColor(visor::INK));
 	mBadgeBorder->SetContent(badgeText);
 
 	UVerticalBox* column = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Column"));
@@ -153,8 +107,8 @@ void UVisorHealthWidget::BuildTree()
 	headerSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 8.0f));
 
 	mNameText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Name"));
-	mNameText->SetFont(VisorFont(TEXT("ChakraPetch-Bold"), 18));
-	mNameText->SetColorAndOpacity(FSlateColor(TEXT_MAIN));
+	mNameText->SetFont(visor::Font(TEXT("ChakraPetch-Bold"), 18));
+	mNameText->SetColorAndOpacity(FSlateColor(visor::TEXT_MAIN));
 	mNameText->SetShadowOffset(FVector2D(0.0f, 1.0f));
 	mNameText->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
 	mNameText->SetClipping(EWidgetClipping::ClipToBounds);
@@ -165,7 +119,7 @@ void UVisorHealthWidget::BuildTree()
 
 	mCriticalTag = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("CriticalTag"));
 	mCriticalTag->SetPadding(FMargin(8.0f, 1.0f));
-	mCriticalTag->SetBrush(MakeRoundedBrush(CRITICAL, FLinearColor::Transparent, 0.0f, 4.0f));
+	mCriticalTag->SetBrush(visor::MakeRoundedBrush(CRITICAL, FLinearColor::Transparent, 0.0f, 4.0f));
 	mCriticalTag->SetVisibility(ESlateVisibility::Collapsed);
 	UHorizontalBoxSlot* tagSlot = header->AddChildToHorizontalBox(mCriticalTag);
 	tagSlot->SetVerticalAlignment(VAlign_Center);
@@ -173,12 +127,12 @@ void UVisorHealthWidget::BuildTree()
 
 	UTextBlock* criticalText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("CriticalText"));
 	criticalText->SetText(FText::FromString(TEXT("CRÍTICA")));
-	criticalText->SetFont(VisorFont(TEXT("BarlowSemiCondensed-SemiBold"), 12));
+	criticalText->SetFont(visor::Font(TEXT("BarlowSemiCondensed-SemiBold"), 12));
 	criticalText->SetColorAndOpacity(FSlateColor(FLinearColor::White));
 	mCriticalTag->SetContent(criticalText);
 
 	mValueText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Value"));
-	mValueText->SetFont(VisorFont(TEXT("ChakraPetch-Bold"), 26));
+	mValueText->SetFont(visor::Font(TEXT("ChakraPetch-Bold"), 26));
 	mValueText->SetShadowOffset(FVector2D(0.0f, 1.0f));
 	UHorizontalBoxSlot* valueSlot = header->AddChildToHorizontalBox(mValueText);
 	valueSlot->SetVerticalAlignment(VAlign_Bottom);
@@ -191,8 +145,8 @@ void UVisorHealthWidget::BuildTree()
 	barSize->AddChild(mHealthBar);
 
 	FProgressBarStyle barStyle;
-	barStyle.BackgroundImage = MakeRoundedBrush(FLinearColor(0.0f, 0.0f, 0.0f, 0.5f), FLinearColor::Transparent, 0.0f, 8.0f);
-	barStyle.FillImage = MakeRoundedBrush(FLinearColor::White, FLinearColor::Transparent, 0.0f, 8.0f);
+	barStyle.BackgroundImage = visor::MakeRoundedBrush(FLinearColor(0.0f, 0.0f, 0.0f, 0.5f), FLinearColor::Transparent, 0.0f, 8.0f);
+	barStyle.FillImage = visor::MakeRoundedBrush(FLinearColor::White, FLinearColor::Transparent, 0.0f, 8.0f);
 	barStyle.MarqueeImage = barStyle.FillImage;
 	mHealthBar->SetWidgetStyle(barStyle);
 
@@ -216,18 +170,18 @@ void UVisorHealthWidget::ApplyStyle()
 	const FLinearColor stateColor = FMath::Lerp(FMath::Lerp(mAccent, HURT, hurt), CRITICAL, critical);
 	const FLinearColor fillColor = FMath::Lerp(FMath::Lerp(HEALTHY, HURT, hurt), CRITICAL, critical);
 	float fillAlpha = FMath::Lerp(FMath::Lerp(0.30f, 0.34f, hurt), 0.52f, critical) + pulse * 0.22f;
-	FLinearColor fill = WithAlpha(fillColor, fillAlpha);
+	FLinearColor fill = visor::WithAlpha(fillColor, fillAlpha);
 	if (mDamageFlash > 0.0f)
 	{
 		fill = FMath::Lerp(fill, FLinearColor(1.0f, 1.0f, 1.0f, 0.75f), mDamageFlash * 0.55f);
 	}
 
-	mGlowBorder->SetBrush(MakeRoundedBrush(FLinearColor::Transparent, WithAlpha(stateColor, 0.18f + pulse * 0.35f), 6.0f + pulse * 4.0f, 24.0f));
-	mPanelBorder->SetBrush(MakeRoundedBrush(fill, stateColor, 2.0f + critical, 18.0f));
-	mBadgeBorder->SetBrush(MakeRoundedBrush(stateColor, WithAlpha(stateColor, 0.6f), 2.0f, 18.0f));
+	mGlowBorder->SetBrush(visor::MakeRoundedBrush(FLinearColor::Transparent, visor::WithAlpha(stateColor, 0.18f + pulse * 0.35f), 6.0f + pulse * 4.0f, 24.0f));
+	mPanelBorder->SetBrush(visor::MakeRoundedBrush(fill, stateColor, 2.0f + critical, 18.0f));
+	mBadgeBorder->SetBrush(visor::MakeRoundedBrush(stateColor, visor::WithAlpha(stateColor, 0.6f), 2.0f, 18.0f));
 
-	const FLinearColor textColor = isCritical ? FLinearColor::White : FMath::Lerp(TEXT_MAIN, HURT_TEXT, hurt);
-	const FLinearColor barColor = FMath::Lerp(FMath::Lerp(TEXT_MAIN, HURT, hurt), CRITICAL_TEXT, critical);
+	const FLinearColor textColor = isCritical ? FLinearColor::White : FMath::Lerp(visor::TEXT_MAIN, HURT_TEXT, hurt);
+	const FLinearColor barColor = FMath::Lerp(FMath::Lerp(visor::TEXT_MAIN, HURT, hurt), CRITICAL_TEXT, critical);
 	mValueText->SetColorAndOpacity(FSlateColor(textColor));
 	mHealthBar->SetFillColorAndOpacity(barColor);
 	mCriticalTag->SetVisibility(isCritical ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
