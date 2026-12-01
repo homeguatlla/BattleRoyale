@@ -7,6 +7,7 @@
 #include "CharacterHUD.h"
 #include "BattleRoyale/BattleRoyaleGameInstance.h"
 #include "BattleRoyale/core/Utils/UtilsLibrary.h"
+#include "Kismet/GameplayStatics.h"
 #include "Logging/LogMacros.h"
 #include "Visor/VisorLayer.h"
 
@@ -46,6 +47,11 @@ void ABattleRoyaleHUD::BeginPlay()
 			VisorLayerClass,
 			true,
 			VISOR_LAYER_Z_ORDER);
+		mVisorLayer->SetVisibility(ESlateVisibility::Collapsed);
+		if (const auto gameInstance = Cast<UBattleRoyaleGameInstance>(UGameplayStatics::GetGameInstance(GetWorld())))
+		{
+			gameInstance->GetEventDispatcher()->OnGameStarted.AddUniqueDynamic(this, &ThisClass::OnGameStarted);
+		}
 	}
 
 	mCharacterHUD = CreateHUD<ACharacterHUD>(CharacterHUDWidgetClasses, mVisorLayer);
@@ -53,6 +59,7 @@ void ABattleRoyaleHUD::BeginPlay()
 	mMenuHUD = CreateHUD<AMenuHUD>(MenuHUDWidgetClasses);
 	mInventoryHUD = CreateHUD<AInventoryHUD>(MaxInventoryItems, InventoryHUDWidgetClasses);
 	mNetworkHUD = CreateHUD<ANetworkHUD>(NetworkHUDWidgetClasses, mVisorLayer);
+	mMatchStateHUD = CreateHUD<AMatchStateHUD>(MatchStateHUDWidgetClasses, mVisorLayer);
 
 	if (mVisorLayer)
 	{
@@ -61,6 +68,14 @@ void ABattleRoyaleHUD::BeginPlay()
 	else
 	{
 		UE_LOG(LogTemp, Warning, TEXT("ABattleRoyaleHUD::BeginPlay no visor layer (VisorLayerClass is None), legacy HUD kept"));
+	}
+}
+
+void ABattleRoyaleHUD::OnGameStarted()
+{
+	if (mVisorLayer)
+	{
+		mVisorLayer->SetVisibility(ESlateVisibility::HitTestInvisible);
 	}
 }
 
@@ -88,6 +103,15 @@ void ABattleRoyaleHUD::VisorArc(float arcAngle)
 	if (mVisorLayer)
 	{
 		mVisorLayer->SetArcAngle(arcAngle);
+		mVisorLayer->ApplyProjection();
+	}
+}
+
+void ABattleRoyaleHUD::VisorCurve(float verticalCurve)
+{
+	if (mVisorLayer)
+	{
+		mVisorLayer->SetVerticalCurve(verticalCurve);
 		mVisorLayer->ApplyProjection();
 	}
 }

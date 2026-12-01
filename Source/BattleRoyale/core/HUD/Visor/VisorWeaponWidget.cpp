@@ -178,7 +178,7 @@ void UVisorWeaponWidget::NativeConstruct()
 		return;
 	}
 
-	const IPickupObject* pickupObject = Cast<IPickupObject>(weapon.GetObject());
+	const IPickupObject* pickupObject = Cast<IPickupObject>(weapon.GetInterface());
 	ShowWeapon(pickupObject ? pickupObject->GetPickableName() : NAME_None);
 	RefreshAmmo(weapon->GetAmmo(), weapon->GetMagazineCapacity());
 	const TScriptInterface<IIInventoryComponent> inventory = character->GetInventoryComponent();

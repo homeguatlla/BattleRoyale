@@ -10,7 +10,8 @@ For every screen pixel it casts the camera ray, intersects it with the cylinder 
 origin looking +X, cylinder axis vertical, concave side towards the camera, centre of the widget
 at distance 1) and samples the flat widget at the arc/height coordinates of the hit point.
 
-Parameters set from code: TanHalfFov, Aspect, ArcAngle (radians), GlowStrength, GlowRadius (px).
+Parameters set from code: TanHalfFov, Aspect, ArcAngle (radians), VerticalCurve (0 = no vertical
+perspective, 1 = true cylinder), GlowStrength, GlowRadius (px).
 Run it from the Unreal Editor: Tools > Execute Python Script...
 """
 import unreal
@@ -44,7 +45,11 @@ if (ArcAngle > 0.001)
     float t = (cx + sqrt(disc)) / a;
     float phi = atan2(t * dy, t - cx);
     widgetUV.x = 0.5 + phi / ArcAngle;
-    widgetUV.y = 0.5 - (t * dz) / (2.0 * edgeDepth * tanV);
+    // Vertical perspective: the far centre shrinks towards the eye line (t / edgeDepth at full
+    // curve). VerticalCurve scales it down so content at the top/bottom centre stays near the
+    // screen edges; the corners (t == edgeDepth) are exact for any value.
+    float verticalScale = lerp(1.0, t / edgeDepth, VerticalCurve);
+    widgetUV.y = 0.5 - 0.5 * verticalScale * (1.0 - UV.y * 2.0);
 }
 if (widgetUV.x < 0.0 || widgetUV.x > 1.0 || widgetUV.y < 0.0 || widgetUV.y > 1.0)
 {
@@ -104,7 +109,7 @@ custom.set_editor_property("code", HLSL)
 custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4)
 custom.set_editor_property("description", "VisorCylinder")
 
-scalars = [("TanHalfFov", 1.0), ("Aspect", 1.7777), ("ArcAngle", 0.785), ("GlowStrength", 0.9), ("GlowRadius", 10.0)]
+scalars = [("TanHalfFov", 1.0), ("Aspect", 1.7777), ("ArcAngle", 0.785), ("VerticalCurve", 1.0), ("GlowStrength", 0.9), ("GlowRadius", 10.0)]
 input_names = ["Tex", "UV"] + [name for name, _ in scalars]
 inputs = []
 for input_name in input_names:

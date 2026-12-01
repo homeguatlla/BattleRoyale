@@ -26,6 +26,7 @@ class BATTLEROYALE_API IIPlayerState: public IAbilitySystemInterface
 
 public:
 	virtual void Initialize(const UGameModeConfigurationInfo* gameModeConfiguration) = 0;
+	virtual const UGameModeConfigurationInfo* GetGameModeConfiguration() const = 0;
 	
 	virtual IIAbilitySystemInterfaceBase* GetAbilitySystemComponentInterface() const = 0;
 	virtual bool IsAlive() const = 0;

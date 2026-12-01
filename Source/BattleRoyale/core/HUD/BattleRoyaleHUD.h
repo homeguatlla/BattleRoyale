@@ -9,6 +9,7 @@
 #include "AnnouncementsHUD.h"
 #include "InventoryHUD.h"
 #include "NetworkHUD.h"
+#include "MatchStateHUD.h"
 #include "BattleRoyaleHUD.generated.h"
 
 class UVisorLayer;
@@ -39,6 +40,9 @@ public:
 	
 	UPROPERTY(EditAnywhere, Category = "Network HUDs")
 	TArray<TSubclassOf<UUserWidget>> NetworkHUDWidgetClasses;
+
+	UPROPERTY(EditAnywhere, Category = "Match State HUDs")
+	TArray<TSubclassOf<UUserWidget>> MatchStateHUDWidgetClasses;
 
 	UPROPERTY(EditAnywhere, Category= "Inventory HUD")
 	int MaxInventoryItems = 7;
@@ -73,6 +77,8 @@ public:
 	UFUNCTION(Exec)
 	void VisorArc(float arcAngle);
 	UFUNCTION(Exec)
+	void VisorCurve(float verticalCurve);
+	UFUNCTION(Exec)
 	void VisorGlow(float strength, float radius);
 	UFUNCTION(Exec)
 	void VisorHealth(float health);
@@ -81,6 +87,10 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
+	// The visor boots when the match starts: before that (lobby, countdown) there is no HUD on it.
+	UFUNCTION()
+	void OnGameStarted();
+
 	template<class THUDClass, typename... TArgs>
 	THUDClass* CreateHUD(TArray<TSubclassOf<UUserWidget>> widgetClasses, TArgs&&... extraArgs);
 	template<class THUDClass>
@@ -98,6 +108,9 @@ private:
 
 	UPROPERTY()
 	ANetworkHUD* mNetworkHUD = nullptr;
+
+	UPROPERTY()
+	AMatchStateHUD* mMatchStateHUD = nullptr;
 
 	UPROPERTY()
 	UVisorLayer* mVisorLayer = nullptr;

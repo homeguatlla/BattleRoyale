@@ -31,6 +31,12 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Visor", meta = (ClampMin = "0", ClampMax = "180"))
 	float ArcAngle = 45.0f;
 
+	// How much the far centre of the visor shrinks towards the eye line: 1 is a true cylinder (side
+	// modules tilted, top/bottom centre modules pushed towards the middle), 0 keeps them at the screen
+	// edges with no vertical perspective. The corners never move.
+	UPROPERTY(EditAnywhere, Category = "Visor", meta = (ClampMin = "0", ClampMax = "1"))
+	float VerticalCurve = 0.5f;
+
 	UPROPERTY(EditAnywhere, Category = "Visor", meta = (ClampMin = "0"))
 	float GlowStrength = 0.9f;
 
@@ -56,6 +62,7 @@ public:
 	void AddModule(UVisorModuleWidget* module);
 
 	void SetArcAngle(float arcAngle);
+	void SetVerticalCurve(float verticalCurve);
 	void SetGlow(float strength, float radius);
 	// Pushes the projection parameters to the visor material.
 	void ApplyProjection();

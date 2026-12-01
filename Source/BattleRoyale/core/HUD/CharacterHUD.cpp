@@ -104,7 +104,7 @@ void ACharacterHUD::BindToDelegate()
 
 void ACharacterHUD::OnEquippedWeapon(TScriptInterface<IWeapon> weapon)
 {
-	const IPickupObject* pickupObject = Cast<IPickupObject>(weapon.GetObject());
+	const IPickupObject* pickupObject = Cast<IPickupObject>(weapon.GetInterface());
 	const FName weaponName = pickupObject ? pickupObject->GetPickableName() : NAME_None;
 	ForEachWidgetImplementing(UWeaponHUD::StaticClass(), [&weapon, weaponName](UUserWidget* widget)
 	{

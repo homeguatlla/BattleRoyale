@@ -29,6 +29,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	
 	virtual void Initialize(const UGameModeConfigurationInfo* gameModeConfiguration) override;
+	virtual const UGameModeConfigurationInfo* GetGameModeConfiguration() const override { return mGameModeConfiguration; }
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override { return mAbilitySystemComponent; }
 	virtual IIAbilitySystemInterfaceBase* GetAbilitySystemComponentInterface() const override { return Cast<IIAbilitySystemInterfaceBase>(mAbilitySystemComponent); }
 	virtual bool IsAlive() const override;

@@ -164,6 +164,7 @@ void UVisorLayer::ApplyProjection()
 	material->SetScalarParameterValue(TEXT("TanHalfFov"), FMath::Tan(FMath::DegreesToRadians(mFieldOfView * 0.5f)));
 	material->SetScalarParameterValue(TEXT("Aspect"), aspect);
 	material->SetScalarParameterValue(TEXT("ArcAngle"), FMath::DegreesToRadians(ArcAngle));
+	material->SetScalarParameterValue(TEXT("VerticalCurve"), VerticalCurve);
 	material->SetScalarParameterValue(TEXT("GlowStrength"), GlowStrength);
 	material->SetScalarParameterValue(TEXT("GlowRadius"), GlowRadius);
 }
@@ -171,6 +172,11 @@ void UVisorLayer::ApplyProjection()
 void UVisorLayer::SetArcAngle(float arcAngle)
 {
 	ArcAngle = FMath::Clamp(arcAngle, 0.0f, 180.0f);
+}
+
+void UVisorLayer::SetVerticalCurve(float verticalCurve)
+{
+	VerticalCurve = FMath::Clamp(verticalCurve, 0.0f, 1.0f);
 }
 
 void UVisorLayer::SetGlow(float strength, float radius)
