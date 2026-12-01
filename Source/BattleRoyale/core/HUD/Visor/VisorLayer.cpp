@@ -1,6 +1,7 @@
 #include "VisorLayer.h"
 
 #include "VisorModuleWidget.h"
+#include "BattleRoyale/core/Utils/UtilsLibrary.h"
 #include "Blueprint/WidgetTree.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CanvasPanel.h"
@@ -71,6 +72,33 @@ void UVisorLayer::BuildTree()
 
 	mRoot = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("VisorRoot"));
 	mRetainer->AddChild(mRoot);
+}
+
+UUserWidget* UVisorLayer::CreateHUDWidget(
+	int hudIndex,
+	const FString& hudName,
+	APlayerController* playerController,
+	TSubclassOf<UUserWidget> widgetClass,
+	UVisorLayer* visorLayer)
+{
+	if (!widgetClass)
+	{
+		return nullptr;
+	}
+
+	const bool isVisorModule = visorLayer && widgetClass->IsChildOf(UVisorModuleWidget::StaticClass());
+	UUserWidget* widget = utils::UtilsLibrary::CreateHUDFromClass<UUserWidget>(
+		hudIndex,
+		hudName,
+		playerController,
+		widgetClass,
+		!isVisorModule);
+
+	if (isVisorModule)
+	{
+		visorLayer->AddModule(Cast<UVisorModuleWidget>(widget));
+	}
+	return widget;
 }
 
 void UVisorLayer::AddModule(UVisorModuleWidget* module)

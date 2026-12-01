@@ -19,7 +19,7 @@
 
 namespace
 {
-	const FVector2D MODULE_SIZE(340.0f, 86.0f);
+	const FVector2D WEAPON_MODULE_SIZE(340.0f, 86.0f);
 	// Accent line over the top edge of the panel, as in the mockups.
 	constexpr float TOP_LINE_OFFSET = 64.0f;
 	const FVector2D TOP_LINE_SIZE(212.0f, 3.0f);
@@ -54,8 +54,8 @@ TSharedRef<SWidget> UVisorWeaponWidget::RebuildWidget()
 void UVisorWeaponWidget::BuildTree()
 {
 	USizeBox* moduleSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("ModuleSize"));
-	moduleSize->SetWidthOverride(MODULE_SIZE.X);
-	moduleSize->SetMinDesiredHeight(MODULE_SIZE.Y);
+	moduleSize->SetWidthOverride(WEAPON_MODULE_SIZE.X);
+	moduleSize->SetMinDesiredHeight(WEAPON_MODULE_SIZE.Y);
 	WidgetTree->RootWidget = moduleSize;
 
 	UOverlay* overlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("ModuleOverlay"));

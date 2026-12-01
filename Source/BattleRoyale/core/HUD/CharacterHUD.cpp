@@ -9,10 +9,8 @@
 #include "IWeaponHUD.h"
 #include "BattleRoyale/BattleRoyaleGameInstance.h"
 #include "BattleRoyale/core/PickableObjects/IPickupObject.h"
-#include "BattleRoyale/core/Utils/UtilsLibrary.h"
 #include "Kismet/GameplayStatics.h"
 #include "Visor/VisorLayer.h"
-#include "Visor/VisorModuleWidget.h"
 
 const FString CHARACTER_HUD_NAME("CharacterHUD");
 
@@ -29,24 +27,10 @@ void ACharacterHUD::Initialize(
 {
 	for (const TSubclassOf<UUserWidget>& widgetClass : widgetsClasses)
 	{
-		if (!widgetClass)
+		if (UUserWidget* widget = UVisorLayer::CreateHUDWidget(hudIndex, CHARACTER_HUD_NAME, playerController, widgetClass, visorLayer))
 		{
-			continue;
+			mHUDWidgets.Add(widget);
 		}
-
-		const bool isVisorModule = visorLayer && widgetClass->IsChildOf(UVisorModuleWidget::StaticClass());
-		UUserWidget* widget = utils::UtilsLibrary::CreateHUDFromClass<UUserWidget>(
-			hudIndex, 
-			CHARACTER_HUD_NAME,
-			playerController,
-			widgetClass,
-			!isVisorModule);
-
-		if (isVisorModule)
-		{
-			visorLayer->AddModule(Cast<UVisorModuleWidget>(widget));
-		}
-		mHUDWidgets.Add(widget);
 	}
 
 	BindToDelegate();

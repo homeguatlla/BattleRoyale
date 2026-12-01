@@ -17,7 +17,7 @@
 
 namespace
 {
-	const FVector2D MODULE_SIZE(400.0f, 92.0f);
+	const FVector2D HEALTH_MODULE_SIZE(400.0f, 92.0f);
 
 	// Health states, from the mockups: healthy blue, hurt amber, critical red.
 	const FLinearColor HEALTHY = FLinearColor::FromSRGBColor(FColor(30, 150, 255));
@@ -57,8 +57,8 @@ void UVisorHealthWidget::BuildTree()
 {
 	// Only the module itself: its placement comes from UVisorModuleWidget and UVisorLayer.
 	USizeBox* moduleSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("ModuleSize"));
-	moduleSize->SetWidthOverride(MODULE_SIZE.X);
-	moduleSize->SetHeightOverride(MODULE_SIZE.Y);
+	moduleSize->SetWidthOverride(HEALTH_MODULE_SIZE.X);
+	moduleSize->SetHeightOverride(HEALTH_MODULE_SIZE.Y);
 	WidgetTree->RootWidget = moduleSize;
 
 	UOverlay* overlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("ModuleOverlay"));

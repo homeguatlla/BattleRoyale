@@ -52,7 +52,7 @@ void ABattleRoyaleHUD::BeginPlay()
 	mAnnouncementsHUD = CreateHUD<AAnnouncementsHUD>(AnnouncementsHUDWidgetClasses);
 	mMenuHUD = CreateHUD<AMenuHUD>(MenuHUDWidgetClasses);
 	mInventoryHUD = CreateHUD<AInventoryHUD>(MaxInventoryItems, InventoryHUDWidgetClasses);
-	mNetworkHUD = CreateHUD<ANetworkHUD>(NetworkHUDWidgetClasses);
+	mNetworkHUD = CreateHUD<ANetworkHUD>(NetworkHUDWidgetClasses, mVisorLayer);
 
 	if (mVisorLayer)
 	{

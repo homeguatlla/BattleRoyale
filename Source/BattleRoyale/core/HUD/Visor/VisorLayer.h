@@ -43,6 +43,15 @@ public:
 
 	UVisorLayer(const FObjectInitializer& objectInitializer);
 
+	// Creates a widget of a domain HUD: a visor module goes to visorLayer, any other widget (or every
+	// widget when there is no visor layer) to the viewport.
+	static UUserWidget* CreateHUDWidget(
+		int hudIndex,
+		const FString& hudName,
+		APlayerController* playerController,
+		TSubclassOf<UUserWidget> widgetClass,
+		UVisorLayer* visorLayer);
+
 	// Places the module on the visor using the module's own anchors, alignment and position.
 	void AddModule(UVisorModuleWidget* module);
 

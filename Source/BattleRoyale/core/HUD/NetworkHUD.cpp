@@ -5,19 +5,25 @@
 
 #include "IConnectivityHUD.h"
 #include "BattleRoyale/BattleRoyaleGameInstance.h"
-#include "BattleRoyale/core/Utils/UtilsLibrary.h"
 #include "Blueprint/UserWidget.h"
+#include "Kismet/GameplayStatics.h"
+#include "Visor/VisorLayer.h"
 
 const FString NETWORK_HUD_NAME("NetworkHUD");
 
-void ANetworkHUD::Initialize(int hudIndex, APlayerController* playerController,
-	TArray<TSubclassOf<UUserWidget>> widgetClasses)
+void ANetworkHUD::Initialize(
+	int hudIndex,
+	APlayerController* playerController,
+	TArray<TSubclassOf<UUserWidget>> widgetClasses,
+	UVisorLayer* visorLayer)
 {
-	mHUDWidget = utils::UtilsLibrary::CreateHUDFromClass<UUserWidget>(
-		hudIndex, 
-		NETWORK_HUD_NAME,
-		playerController,
-		widgetClasses[0]);
+	for (const TSubclassOf<UUserWidget>& widgetClass : widgetClasses)
+	{
+		if (UUserWidget* widget = UVisorLayer::CreateHUDWidget(hudIndex, NETWORK_HUD_NAME, playerController, widgetClass, visorLayer))
+		{
+			mHUDWidgets.Add(widget);
+		}
+	}
 	
 	BindToDelegate();
 }
@@ -34,8 +40,11 @@ void ANetworkHUD::BindToDelegate()
 
 void ANetworkHUD::OnShowConnectivity(int ping)
 {
-	if (mHUDWidget->GetClass()->ImplementsInterface(UConnectivityHUD::StaticClass()))
+	for (UUserWidget* widget : mHUDWidgets)
 	{
-		IConnectivityHUD::Execute_OnShowConnectivity(mHUDWidget, ping);
+		if (widget && widget->GetClass()->ImplementsInterface(UConnectivityHUD::StaticClass()))
+		{
+			IConnectivityHUD::Execute_OnShowConnectivity(widget, ping);
+		}
 	}
 }

@@ -21,6 +21,6 @@ class BATTLEROYALE_API IConnectivityHUD
 	GENERATED_BODY()
 
 public:
-	UFUNCTION(BlueprintCallable, BlueprintImplementableEvent, Category = "Connectivity")
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Connectivity")
 	void OnShowConnectivity(int ping);
 };
