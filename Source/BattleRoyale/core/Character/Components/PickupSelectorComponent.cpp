@@ -174,8 +174,9 @@ void UPickupSelectorComponent::CancelPickupIndicator(const TScriptInterface<IICh
 	check(character);
 	
 	const auto abilitySystemComponent = character->GetAbilitySystemComponentBase();
-	check(abilitySystemComponent);
-		
+	if (!abilitySystemComponent)
+		return;
+	
 	//Remove the ability with tag pickup indicator
 	FGameplayTagContainer cancelTags;
 	UBlueprintGameplayTagLibrary::AddGameplayTag(cancelTags, FGameplayTag::RequestGameplayTag(TAG_ABILITY_PICKUP_INDICATOR));

@@ -111,8 +111,16 @@ void UVisorLayer::AddModule(UVisorModuleWidget* module)
 	UCanvasPanelSlot* moduleSlot = mRoot->AddChildToCanvas(module);
 	moduleSlot->SetAnchors(module->Anchors);
 	moduleSlot->SetAlignment(module->Alignment);
-	moduleSlot->SetPosition(module->Position);
 	moduleSlot->SetAutoSize(true);
+	if (module->Anchors.IsStretchedHorizontal())
+	{
+		// Auto size only applies to the vertical axis then: Position.X is the margin on both sides.
+		moduleSlot->SetOffsets(FMargin(module->Position.X, module->Position.Y, module->Position.X, 0.0f));
+	}
+	else
+	{
+		moduleSlot->SetPosition(module->Position);
+	}
 }
 
 void UVisorLayer::NativeConstruct()

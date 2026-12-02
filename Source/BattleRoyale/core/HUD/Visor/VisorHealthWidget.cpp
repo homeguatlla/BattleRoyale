@@ -14,6 +14,7 @@
 #include "GameFramework/PlayerState.h"
 #include "TimerManager.h"
 #include "BattleRoyale/core/Character/ICharacter.h"
+#include "BattleRoyale/core/Character/Components/HurtComponent.h"
 
 namespace
 {
@@ -210,9 +211,23 @@ void UVisorHealthWidget::RefreshHealth(float health, bool isDamageFlashAllowed)
 	ApplyStyle();
 }
 
+void UVisorHealthWidget::RefreshName()
+{
+	// On clients the player state (and its name) replicates after the HUD is created.
+	const APlayerController* playerController = GetOwningPlayer();
+	const APlayerState* playerState = playerController ? playerController->PlayerState : nullptr;
+	const FString name = playerState && !playerState->GetPlayerName().IsEmpty() ? playerState->GetPlayerName() : FString(TEXT("Jugador"));
+	if (mNameText && name != mShownName)
+	{
+		mShownName = name;
+		mNameText->SetText(FText::FromString(name));
+	}
+}
+
 void UVisorHealthWidget::TickVisuals()
 {
 	mVisualsTime += VISUALS_RATE;
+	RefreshName();
 	const bool isCritical = MaxHealth > 0.0f && mHealth / MaxHealth <= CRITICAL_THRESHOLD;
 	if (mDamageFlash > 0.0f || isCritical)
 	{
@@ -226,11 +241,13 @@ void UVisorHealthWidget::NativeConstruct()
 	Super::NativeConstruct();
 
 	const APlayerController* playerController = GetOwningPlayer();
-	const APlayerState* playerState = playerController ? playerController->PlayerState : nullptr;
-	mNameText->SetText(FText::FromString(playerState ? playerState->GetPlayerName() : TEXT("Jugador")));
+	RefreshName();
 
 	// Health is only broadcast on change, so start from the pawn's current value (without a flash).
-	if (const IICharacter* character = Cast<IICharacter>(playerController ? playerController->GetPawn() : nullptr))
+	// The health attributes may not exist yet (ASC not initialized/replicated): the first broadcast fills it then.
+	const IICharacter* character = Cast<IICharacter>(playerController ? playerController->GetPawn() : nullptr);
+	const UHurtComponent* hurtComponent = character ? character->GetHurtComponent() : nullptr;
+	if (hurtComponent && hurtComponent->IsReady())
 	{
 		RefreshHealth(character->GetCurrentHealth(), false);
 	}

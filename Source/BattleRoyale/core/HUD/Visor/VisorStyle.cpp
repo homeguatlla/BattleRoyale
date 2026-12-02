@@ -11,7 +11,8 @@ namespace visor
 	const FLinearColor TEXT_MAIN = FLinearColor::FromSRGBColor(FColor(0xE6, 0xFB, 0xFF));
 	const FLinearColor TEXT_SUB = FLinearColor::FromSRGBColor(FColor(0xCF, 0xEF, 0xFF));
 	const FLinearColor HIGHLIGHT = FLinearColor::FromSRGBColor(FColor(0xFF, 0xC9, 0x4A));
-	const FLinearColor INK = FLinearColor::FromSRGBColor(FColor(0x04, 0x18, 0x2C));
+	const FLinearColor DANGER = FLinearColor::FromSRGBColor(FColor(255, 42, 58));
+	const FLinearColor INK =FLinearColor::FromSRGBColor(FColor(0x04, 0x18, 0x2C));
 
 	FSlateBrush MakeRoundedBrush(const FLinearColor& fill, const FLinearColor& outline, float outlineWidth, float radius)
 	{

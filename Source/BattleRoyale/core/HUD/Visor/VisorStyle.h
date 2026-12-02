@@ -16,6 +16,8 @@ namespace visor
 	BATTLEROYALE_API extern const FLinearColor TEXT_SUB;
 	// Warnings that need an action, e.g. reload.
 	BATTLEROYALE_API extern const FLinearColor HIGHLIGHT;
+	// Death and critical states.
+	BATTLEROYALE_API extern const FLinearColor DANGER;
 	// Dark text drawn on top of a solid accent or highlight fill (badges, tags).
 	BATTLEROYALE_API extern const FLinearColor INK;
 

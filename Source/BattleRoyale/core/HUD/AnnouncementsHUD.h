@@ -4,36 +4,47 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "GameFramework/Actor.h"
 #include "AnnouncementsHUD.generated.h"
+
+class UVisorLayer;
 
 /**
  * Announcements HUD
- * To show messages not related to the character but to the game.
+ * To show messages not related to the character but to the game (deaths, the local player's kills, victory).
+ * Owns one widget per class in its widget list and forwards the events to each widget implementing
+ * IAnnouncementHUD. Visor modules are placed on the visor layer; any other widget goes to the viewport.
  */
-
 UCLASS()
 class BATTLEROYALE_API AAnnouncementsHUD : public AActor
 {
 	GENERATED_BODY()
 
 public:
-	AAnnouncementsHUD();
-
-	void Initialize(int hudIndex, APlayerController* playerController, TArray<TSubclassOf<UUserWidget>> announcementsHUDWidgetClasses);
+	void Initialize(int hudIndex, APlayerController* playerController, TArray<TSubclassOf<UUserWidget>> widgetClasses, UVisorLayer* visorLayer);
 
 private:
 	void BindToDelegate();
-	
+	bool IsLocalPlayer(const FString& nickName) const;
+
 	UFUNCTION()
 	void OnAnnounceNewDeath(const FString& killerName, const FString& victimName);
+
+	UFUNCTION()
+	void OnPlayerDead();
 
 	UFUNCTION()
 	void OnAnnouncePlayerWon();
 
 	UFUNCTION()
 	void OnAnnounceTeamsAndPlayersAlive(uint8 numTeams, uint8 numPlayers);
-	
-public:
+
 	UPROPERTY()
-	UUserWidget* mHUDWidget;
+	TArray<UUserWidget*> mHUDWidgets;
+
+	TWeakObjectPtr<APlayerController> mPlayerController;
+
+	// The local death (OnPlayerDead) and its announcement (with the killer) arrive in any order.
+	FString mLocalKillerName;
+	bool mIsLocalPlayerDead = false;
 };

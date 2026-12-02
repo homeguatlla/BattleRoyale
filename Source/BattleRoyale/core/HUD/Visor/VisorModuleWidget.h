@@ -22,7 +22,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Visor|Placement")
 	FVector2D Alignment = FVector2D::ZeroVector;
 
-	// Offset from the anchor, in screen units.
+	// Offset from the anchor, in screen units. With horizontally stretched anchors X is the margin on both sides.
 	UPROPERTY(EditDefaultsOnly, Category = "Visor|Placement")
 	FVector2D Position = FVector2D::ZeroVector;
 

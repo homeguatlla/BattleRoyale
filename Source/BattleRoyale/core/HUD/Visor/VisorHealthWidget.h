@@ -38,6 +38,7 @@ private:
 	void BuildTree();
 	void ApplyStyle();
 	void TickVisuals();
+	void RefreshName();
 	void RefreshHealth(float health, bool isDamageFlashAllowed);
 
 	UPROPERTY()
@@ -56,6 +57,7 @@ private:
 	UProgressBar* mHealthBar = nullptr;
 
 	float mHealth = 100.0f;
+	FString mShownName;
 
 	FTimerHandle mVisualsTimer;
 	float mVisualsTime = 0.0f;
