@@ -272,6 +272,9 @@ public:
 	void OnInputActionSkill1() const;
 	UFUNCTION()
 	void OnInputActionSkill2() const;
+	// Shows/hides the full skills panel of the HUD.
+	UFUNCTION()
+	void OnInputActionToggleSkills() const;
 	UFUNCTION()
 	void OnInputActionConsume() const;
 	UFUNCTION()

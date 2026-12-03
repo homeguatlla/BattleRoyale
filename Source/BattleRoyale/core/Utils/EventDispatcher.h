@@ -39,6 +39,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnShowConnectivity, int, ping);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnStartSkillCooldown, const FGameplayTag&, skillTag);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnStopSkillCooldown, const FGameplayTag&, skillTag);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnInitializeSkills, const TArray<FSkillData>&, skills);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnToggleSkillsPanel);
 
 UCLASS(Blueprintable)
 class BATTLEROYALE_API UEventDispatcher : public UObject
@@ -123,4 +124,8 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category="Skills")
 	FOnInitializeSkills OnInitializeSkills;
+
+	// The local player asked to show/hide the full skills panel (only skills on cooldown are shown otherwise).
+	UPROPERTY(BlueprintAssignable, Category="Skills")
+	FOnToggleSkillsPanel OnToggleSkillsPanel;
 };

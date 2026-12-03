@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "UObject/Interface.h"
+#include "BattleRoyale/core/Abilities/Skills/SkillData.h"
 #include "ISkillsHUD.generated.h"
 
 
@@ -18,12 +19,18 @@ class BATTLEROYALE_API ISkillsHUD
 	GENERATED_BODY()
 
 public:
-	UFUNCTION(BlueprintCallable, BlueprintImplementableEvent, Category = "Skills HUD")
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Skills HUD")
 	void OnInitializeSkills(const TArray<FSkillData>& skills);
-	
-	UFUNCTION(BlueprintCallable, BlueprintImplementableEvent, Category = "Skills HUD")
+
+	// The skill was activated: its cooldown (FSkillData::Cooldown) starts.
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Skills HUD")
 	void OnStartSkillCooldown(const FGameplayTag& skillTag);
 
-	UFUNCTION(BlueprintCallable, BlueprintImplementableEvent, Category = "Skills HUD")
+	// The skill's ability ended (not its cooldown).
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Skills HUD")
 	void OnStopSkillCooldown(const FGameplayTag& skillTag);
+
+	// Show/hide the full skills panel.
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Skills HUD")
+	void OnToggleSkillsPanel();
 };

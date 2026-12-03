@@ -99,6 +99,7 @@ void ACharacterHUD::BindToDelegate()
 		eventDispatcher->OnInitializeSkills.AddDynamic(this, &ThisClass::OnInitializeSkills);
 		eventDispatcher->OnStartSkillCooldown.AddDynamic(this, &ThisClass::OnStartSkillCoolDown);
 		eventDispatcher->OnStopSkillCooldown.AddDynamic(this, &ThisClass::OnStopSkillCoolDown);
+		eventDispatcher->OnToggleSkillsPanel.AddDynamic(this, &ThisClass::OnToggleSkillsPanel);
 	}
 }
 
@@ -197,5 +198,13 @@ void ACharacterHUD::OnStopSkillCoolDown(const FGameplayTag& skillTag)
 	ForEachWidgetImplementing(USkillsHUD::StaticClass(), [&skillTag](UUserWidget* widget)
 	{
 		ISkillsHUD::Execute_OnStopSkillCooldown(widget, skillTag);
+	});
+}
+
+void ACharacterHUD::OnToggleSkillsPanel()
+{
+	ForEachWidgetImplementing(USkillsHUD::StaticClass(), [](UUserWidget* widget)
+	{
+		ISkillsHUD::Execute_OnToggleSkillsPanel(widget);
 	});
 }

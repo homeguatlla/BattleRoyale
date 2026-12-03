@@ -61,6 +61,8 @@ private:
 	void OnStartSkillCoolDown(const FGameplayTag& skillTag);
 	UFUNCTION()
 	void OnStopSkillCoolDown(const FGameplayTag& skillTag);
+	UFUNCTION()
+	void OnToggleSkillsPanel();
 
 	UPROPERTY()
 	TArray<UUserWidget*> mHUDWidgets;

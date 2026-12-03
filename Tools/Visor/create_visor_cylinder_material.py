@@ -66,18 +66,28 @@ color += Texture2DSampleLevel(Tex, TexSampler, widgetUV + (-du + dv) * 0.25, 0);
 color += Texture2DSampleLevel(Tex, TexSampler, widgetUV + (-du - dv) * 0.25, 0);
 color *= 0.25;
 
-// Glow: blurred copy of the HUD added under it
+// Glow: blurred copy of the HUD added under it. Several rings with a Gaussian-like falloff, each
+// rotated half a step from the previous one: with only one or two fixed rings, thin shapes (text,
+// icons) showed ghost copies around them instead of a soft halo.
 float2 pixel = float2(length(du), length(dv));
 float4 glow = 0;
+float glowWeight = 0;
+const int RINGS = 4;
 const int TAPS = 12;
-for (int i = 0; i < TAPS; i++)
+for (int ring = 1; ring <= RINGS; ring++)
 {
-    float angle = 6.2831853 * i / TAPS;
-    float2 dir = float2(cos(angle), sin(angle));
-    glow += Texture2DSampleLevel(Tex, TexSampler, widgetUV + dir * pixel * GlowRadius, 0);
-    glow += Texture2DSampleLevel(Tex, TexSampler, widgetUV + dir * pixel * GlowRadius * 0.5, 0);
+    float ringRadius = (float)ring / RINGS;
+    float weight = exp(-2.0 * ringRadius * ringRadius);
+    float rotation = (ring % 2) * 3.14159265 / TAPS;
+    for (int i = 0; i < TAPS; i++)
+    {
+        float angle = 6.2831853 * i / TAPS + rotation;
+        float2 dir = float2(cos(angle), sin(angle));
+        glow += Texture2DSampleLevel(Tex, TexSampler, widgetUV + dir * pixel * GlowRadius * ringRadius, 0) * weight;
+        glowWeight += weight;
+    }
 }
-glow /= (TAPS * 2.0);
+glow /= glowWeight;
 float glowAlpha = glow.a * GlowStrength;
 float3 glowColor = glow.a > 0.001 ? glow.rgb / glow.a : float3(0, 0, 0);
 

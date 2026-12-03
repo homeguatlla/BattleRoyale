@@ -585,6 +585,15 @@ void ACharacterBase::OnInputActionSkill2() const
 		abilitySystem->SendGameplayEvent(FGameplayTag::RequestGameplayTag(TAG_EVENT_INPUT_SKILL_2), this, false);
 }
 
+void ACharacterBase::OnInputActionToggleSkills() const
+{
+	// HUD only: no ability involved.
+	if (const auto gameInstance = Cast<UBattleRoyaleGameInstance>(GetGameInstance()))
+	{
+		gameInstance->GetEventDispatcher()->OnToggleSkillsPanel.Broadcast();
+	}
+}
+
 void ACharacterBase::OnInputActionConsume() const
 {
 	if (const auto abilitySystem = GetAbilitySystemComponentBase())
@@ -749,7 +758,7 @@ void ACharacterBase::NotifySkillsToHUD()
     	const auto defaultSkill = startupSkill.GetDefaultObject();
     	if(const auto skill = Cast<USkillBase>(defaultSkill))
     	{
-    		widgetsSkills.Add(FSkillData(skill->GetWidgetHUD(), skill->AbilityTags.First(), skill->GetCooldownDuration()));
+    		widgetsSkills.Add(FSkillData(skill->GetWidgetHUD(), skill->AbilityTags.First(), skill->GetCooldownDuration(), skill->GetIcon(), skill->GetKeyLabel()));
     	}
     }
     	
