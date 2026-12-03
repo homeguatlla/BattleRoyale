@@ -25,6 +25,8 @@ namespace
 	constexpr float SKILLS_SLOT_SPACING = 18.0f;
 	constexpr float SKILLS_READY_FLASH_DURATION = 0.6f;
 	constexpr float SKILLS_SWEEP_ALPHA = 0.55f;
+	// The icon steps back while the number is on top of it.
+	constexpr float SKILLS_COOLDOWN_ICON_OPACITY = 0.45f;
 	constexpr float SKILLS_HINT_DURATION = 1.5f;
 	constexpr float SKILLS_HINT_FADE_DURATION = 0.4f;
 }
@@ -171,11 +173,12 @@ void UVisorSkillsWidget::AddSlot(const FSkillData& skill)
 	skillSlot.ring = ring;
 
 	UTextBlock* countdown = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), FName(slotName + TEXT("Countdown")));
-	countdown->SetFont(visor::Font(TEXT("ChakraPetch-Bold"), 24));
+	// Dark outline so the number reads over the icon (both are light).
+	FSlateFontInfo countdownFont = visor::Font(TEXT("ChakraPetch-Bold"), 26);
+	countdownFont.OutlineSettings.OutlineSize = 3;
+	countdownFont.OutlineSettings.OutlineColor = visor::WithAlpha(FLinearColor::Black, 0.85f);
+	countdown->SetFont(countdownFont);
 	countdown->SetColorAndOpacity(FSlateColor(visor::TEXT_MAIN));
-	// Dark shadow so the number reads over the bright part of the icon.
-	countdown->SetShadowOffset(FVector2D(0.0f, 1.0f));
-	countdown->SetShadowColorAndOpacity(visor::WithAlpha(FLinearColor::Black, 0.7f));
 	UOverlaySlot* countdownSlot = discOverlay->AddChildToOverlay(countdown);
 	countdownSlot->SetHorizontalAlignment(HAlign_Center);
 	countdownSlot->SetVerticalAlignment(VAlign_Center);
@@ -291,6 +294,7 @@ void UVisorSkillsWidget::RefreshSlot(const FSkillSlot& skillSlot) const
 		ring->SetArcColor(mAccent);
 		ring->SetTrackColor(visor::WithAlpha(visor::TEXT_SUB, 0.25f));
 		ring->SetSweepPercent(remainingPercent);
+		icon->SetRenderOpacity(SKILLS_COOLDOWN_ICON_OPACITY);
 		countdown->SetText(FText::AsNumber(FMath::CeilToInt(skillSlot.remaining)));
 		countdown->SetVisibility(ESlateVisibility::HitTestInvisible);
 	}
@@ -303,6 +307,7 @@ void UVisorSkillsWidget::RefreshSlot(const FSkillSlot& skillSlot) const
 		ring->SetArcColor(mAccent);
 		ring->SetTrackColor(FLinearColor::Transparent);
 		ring->SetSweepPercent(0.0f);
+		icon->SetRenderOpacity(1.0f);
 		countdown->SetVisibility(ESlateVisibility::Collapsed);
 	}
 }
