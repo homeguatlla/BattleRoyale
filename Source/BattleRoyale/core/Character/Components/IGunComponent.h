@@ -22,6 +22,10 @@ class BATTLEROYALE_API IGunComponent
 
 public:
 	virtual bool UnEquipWeapon() = 0;
+
+	// Server: the shoot ability started (trigger pulled) / ended (trigger released).
+	virtual void NotifyTriggerPulledServer() = 0;
+	virtual void NotifyTriggerReleasedServer() = 0;
 	
 	UFUNCTION(BlueprintCallable, BlueprintCosmetic, Category = "IGunComponent")
 	virtual TScriptInterface<IWeapon> GetEquippedWeapon() const = 0;

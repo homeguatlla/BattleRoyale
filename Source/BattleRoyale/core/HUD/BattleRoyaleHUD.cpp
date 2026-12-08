@@ -133,3 +133,9 @@ void ABattleRoyaleHUD::VisorHealth(float health)
 		gameInstance->GetEventDispatcher()->OnRefreshHealth.Broadcast(health);
 	}
 }
+
+void ABattleRoyaleHUD::VisorMode(int32 mode)
+{
+	if (auto* gameInstance = Cast<UBattleRoyaleGameInstance>(UGameplayStatics::GetGameInstance(GetWorld())))
+		gameInstance->GetEventDispatcher()->OnSuitModeChanged.Broadcast(mode == 1 ? ESuitMode::Combat : ESuitMode::Normal);
+}

@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "CharacterBase.h"
+#include "BattleRoyale/core/Utils/UtilsLibrary.h"
 
 
 #include "BattleRoyale/core/PickableObjects/Weapons/ProjectileBase.h"
@@ -28,6 +29,7 @@
 #include "Components/HurtComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Components/PickupSelectorComponent.h"
+#include "Components/SuitComponent.h"
 #include "GameFramework/PlayerState.h"
 #include "Net/UnrealNetwork.h"
 
@@ -63,6 +65,8 @@ ACharacterBase::ACharacterBase()
 	//Create PickupSelectorComponent
 	PickupSelectorComponent = CreateDefaultSubobject<UPickupSelectorComponent>(TEXT("PickupSelectorComponent"));
 	PickupSelectorComponent->SetIsReplicated(true);
+
+	SuitComponent = CreateDefaultSubobject<USuitComponent>(TEXT("SuitComponent"));
 }
 
 void ACharacterBase::BeginPlay()
@@ -124,6 +128,7 @@ void ACharacterBase::InitializeGAS()
 	if (playerState)
 	{
 		playerState->GetAbilitySystemComponent()->InitAbilityActorInfo(GetPlayerState(), this);
+		SuitComponent->InitializeGAS();
 		const auto serverOrClient = HasAuthority() ? FString("Server") : FString("Client");
 		const auto locallyControlled = IsLocallyControlled() ? FString("Player") : FString("Simulated");
 		UE_LOG(LogTemp, Display, TEXT("[%s][%s] Character name: %s"), *serverOrClient, *locallyControlled, *GetName());
@@ -165,6 +170,9 @@ void ACharacterBase::InitializeAttributes() const
 			}
 		}
 	}
+
+	// Last: the starting attribute values must not count as damage (nor start a combat).
+	HurtComponent->StartReportingDamageServer();
 }
 	
 IIPlayerState* ACharacterBase::GetPlayerStateInterface() const
@@ -635,8 +643,11 @@ void ACharacterBase::OnSpeedChanged(const FOnAttributeChangeData& data)
 	{
 		return;
 	}
-	const auto attributeSetHealth = GetAbilitySystemComponent()->GetAbilitySystemComponent()->GetSet<UAttributeSetSpeed>();
-	MulticastSetMaxSpeed(attributeSetHealth->GetMaxSpeed());
+	const auto* abilitySystemComponent = utils::UtilsLibrary::GetAbilitySystemComponent(this);
+	if (const auto* attributeSetSpeed = abilitySystemComponent ? abilitySystemComponent->GetSet<UAttributeSetSpeed>() : nullptr)
+	{
+		MulticastSetMaxSpeed(attributeSetSpeed->GetMaxSpeed());
+	}
 }
 
 void ACharacterBase::MoveForward(float Value)
@@ -776,6 +787,7 @@ void ACharacterBase::DieServer()
 	DisableCollision();
 	
 	GetHurtComponent()->Dissolve();
+	SuitComponent->OnDeadServer();
 	DieClient();
 }
 

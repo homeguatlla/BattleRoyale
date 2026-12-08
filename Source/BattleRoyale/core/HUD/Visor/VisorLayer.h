@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "VisorModuleWidget.h"
+#include "VisorProjection.h"
 #include "VisorLayer.generated.h"
 
 class UCanvasPanel;
@@ -60,6 +62,9 @@ public:
 
 	// Places the module on the visor using the module's own anchors, alignment and position.
 	void AddModule(UVisorModuleWidget* module);
+
+	// Current projection (field of view, viewport aspect, arc and curve).
+	FVisorProjection GetProjection() const;
 
 	void SetArcAngle(float arcAngle);
 	void SetVerticalCurve(float verticalCurve);

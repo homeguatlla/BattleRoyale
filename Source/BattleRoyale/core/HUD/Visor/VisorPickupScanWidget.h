@@ -1,0 +1,111 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "VisorModuleWidget.h"
+#include "BattleRoyale/core/HUD/IPickupHUD.h"
+#include "BattleRoyale/core/HUD/PickupPromptData.h"
+#include "VisorPickupScanWidget.generated.h"
+
+class APlayerController;
+class UBorder;
+class UCanvasPanel;
+class UCanvasPanelSlot;
+class UTextBlock;
+class UWidget;
+
+/**
+ * Pickup scan of the helmet visor, fed by ACharacterHUD through IPickupHUD: the visor locks the object
+ * the local player can pick up (brackets over it), draws a leader line to an ID card that types
+ * "IDENTIFICANDO..." and then the object name and amount. Only in normal suit mode: in combat the
+ * pickup prompt pill is enough. It covers the whole visor and is drawn on it, so it is curved like the
+ * rest of the HUD; the brackets are placed with the visor projection so they land on the object.
+ */
+UCLASS()
+class BATTLEROYALE_API UVisorPickupScanWidget : public UVisorModuleWidget, public IPickupHUD
+{
+	GENERATED_BODY()
+
+public:
+	UVisorPickupScanWidget(const FObjectInitializer& objectInitializer);
+
+	virtual void OnShowPickupPrompt_Implementation(const FPickupPromptData& data) override;
+	virtual void OnHidePickupPrompt_Implementation() override;
+	virtual void OnSuitModeChanged_Implementation(ESuitMode suitMode) override;
+
+	// Seconds the card shows "IDENTIFICANDO..." before typing the object.
+	UPROPERTY(EditDefaultsOnly, Category = "Visor|Pickup", meta = (ClampMin = "0"))
+	float IdentifyTime = 0.6f;
+
+	// Characters typed per second.
+	UPROPERTY(EditDefaultsOnly, Category = "Visor|Pickup", meta = (ClampMin = "1"))
+	float TypingSpeed = 30.0f;
+
+	bool IsScanVisible() const { return mIsScanVisible; }
+	// Text the card shows right now (typing included), one line per card row.
+	const FString& GetCardText() const { return mCardText; }
+	// Centre of the brackets in visor UV (0..1).
+	const FVector2D& GetBracketsPosition() const { return mBracketsPosition; }
+	// Visor box around the projected object box (visor UV): the card and the distance hang from it.
+	const FBox2D& GetBracketsBox() const { return mBracketsBox; }
+	// The object box corners projected on the visor (visor UV), in GetPickupBoxCorners order.
+	const TArray<FVector2D>& GetBoxMarkPoints() const { return mBoxMarkPoints; }
+	// The 3D corner marks are drawn: not when a corner is behind the camera.
+	bool AreBoxMarksVisible() const;
+
+protected:
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+	virtual void NativeTick(const FGeometry& myGeometry, float deltaTime) override;
+	virtual void NativeDestruct() override;
+	virtual void ApplyModeColours() override;
+
+private:
+	void BuildTree();
+	void BuildBrackets();
+	UBorder* AddLine(UCanvasPanel* canvas, const FName& name, const FVector2D& position, const FVector2D& size);
+	// Projects the object on the visor and moves the scan over it.
+	void UpdateTarget();
+	// Screen point -> visor UV. False when the point is behind the camera.
+	bool ProjectToVisor(const APlayerController& playerController, const FVector& location, FVector2D& outVisorUV) const;
+	void PlaceOnVisor();
+	void RefreshVisibility();
+	void RefreshCardText();
+	void OnTypingTimer();
+	void StopTyping();
+
+	UPROPERTY()
+	UCanvasPanel* mGroupCanvas = nullptr;
+	UPROPERTY()
+	UWidget* mGroup = nullptr;
+	UPROPERTY()
+	UWidget* mBrackets = nullptr;
+	UPROPERTY()
+	UCanvasPanelSlot* mBracketsSlot = nullptr;
+	UPROPERTY()
+	UCanvasPanelSlot* mDistanceSlot = nullptr;
+	UPROPERTY()
+	UCanvasPanelSlot* mLeaderSlot = nullptr;
+	UPROPERTY()
+	UCanvasPanel* mLeaderCanvas = nullptr;
+	UPROPERTY()
+	TArray<TObjectPtr<UBorder>> mAccentLines;
+	UPROPERTY()
+	UBorder* mCard = nullptr;
+	UPROPERTY()
+	UTextBlock* mCardTitleText = nullptr;
+	UPROPERTY()
+	UTextBlock* mCardDetailText = nullptr;
+	UPROPERTY()
+	UTextBlock* mDistanceText = nullptr;
+
+	FPickupPromptData mData;
+	FString mCardText;
+	FVector2D mBracketsPosition = FVector2D(0.5f, 0.5f);
+	FBox2D mBracketsBox = FBox2D(FVector2D(0.5f, 0.5f), FVector2D(0.5f, 0.5f));
+	TArray<FVector2D> mBoxMarkPoints;
+	bool mHasTarget = false;
+	bool mIsTargetOnScreen = false;
+	bool mIsScanVisible = false;
+	// Seconds since the object was locked.
+	float mScanTime = 0.0f;
+	FTimerHandle mTypingTimer;
+};

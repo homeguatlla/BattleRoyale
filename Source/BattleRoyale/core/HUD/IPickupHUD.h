@@ -1,0 +1,26 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "PickupPromptData.h"
+#include "UObject/Interface.h"
+#include "IPickupHUD.generated.h"
+
+UINTERFACE()
+class UPickupHUD : public UInterface
+{
+	GENERATED_BODY()
+};
+
+class BATTLEROYALE_API IPickupHUD
+{
+	GENERATED_BODY()
+
+public:
+	// The local player can pick up this object now.
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Pickup HUD")
+	void OnShowPickupPrompt(const FPickupPromptData& data);
+
+	// There is nothing to pick up anymore.
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Pickup HUD")
+	void OnHidePickupPrompt();
+};

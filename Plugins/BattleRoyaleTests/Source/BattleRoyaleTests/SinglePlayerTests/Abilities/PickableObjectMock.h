@@ -15,10 +15,11 @@ public:
 	// Sets default values for this actor's properties
 	APickableObjectMock();
 	void Initialize(const FName& name, int value, TSubclassOf<UInventoryItemStaticData> staticData);
+	void SetLocation(const FVector& location) { mLocation = location; }
 	
 	virtual EPickupObjectState GetState() const override { return EPickupObjectState::Initial;}
 	virtual int GetValue() const override { return mValue; }
-	virtual FVector GetLocation() const override { return FVector::Zero(); }
+	virtual FVector GetLocation() const override { return mLocation; }
 	virtual FName GetPickableName() const override { return mName;}
 	virtual void SetValue(int value) override {}
 	virtual void SetCharacterOwner(ACharacterBase* character) override {}
@@ -38,4 +39,5 @@ private:
 	FName mName;
 	int mValue;
 	TSubclassOf<UInventoryItemStaticData> mInventoryItemStaticData;
+	FVector mLocation = FVector::ZeroVector;
 };

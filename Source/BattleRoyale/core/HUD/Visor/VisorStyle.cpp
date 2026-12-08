@@ -8,6 +8,10 @@ namespace visor
 {
 	const FLinearColor ACCENT = FLinearColor::FromSRGBColor(FColor(0x38, 0xE1, 0xFF));
 	const FLinearColor PANEL_FILL = FLinearColor::FromSRGBColor(FColor(30, 150, 255, 41));
+	const FLinearColor ACCENT_COMBAT = FLinearColor::FromSRGBColor(FColor(0xFF, 0x2A, 0x2A));
+	// Fairly transparent: in combat the panels must not hide the scene.
+	// Very faint in combat: the outline carries the colour, the panel must not hide the scene.
+	const FLinearColor PANEL_FILL_COMBAT = FLinearColor::FromSRGBColor(FColor(255, 50, 40, 16));
 	const FLinearColor TEXT_MAIN = FLinearColor::FromSRGBColor(FColor(0xE6, 0xFB, 0xFF));
 	const FLinearColor TEXT_SUB = FLinearColor::FromSRGBColor(FColor(0xCF, 0xEF, 0xFF));
 	const FLinearColor HIGHLIGHT = FLinearColor::FromSRGBColor(FColor(0xFF, 0xC9, 0x4A));

@@ -23,6 +23,8 @@ UVisorKillBannerWidget::UVisorKillBannerWidget(const FObjectInitializer& objectI
 	Anchors = FAnchors(0.5f, 0.3f);
 	Alignment = FVector2D(0.5f, 0.5f);
 	Position = FVector2D::ZeroVector;
+	// In combat the banner in the middle of the screen gets in the way.
+	CombatVisibility = EVisorCombatVisibility::Hidden;
 	SetVisibility(ESlateVisibility::Collapsed);
 }
 

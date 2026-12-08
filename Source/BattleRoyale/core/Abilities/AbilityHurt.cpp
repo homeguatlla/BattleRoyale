@@ -2,6 +2,7 @@
 
 
 #include "AbilityHurt.h"
+#include "BattleRoyale/core/Utils/UtilsLibrary.h"
 
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemInterface.h"
@@ -65,8 +66,12 @@ void UAbilityHurt::OnHealthChanged(const FOnAttributeChangeData& data) const
 		return;
 	}
 
-	const auto victim = Cast<IICharacter>(CurrentActorInfo->AvatarActor);
-	const auto attributeSetHealth = victim->GetAbilitySystemComponent()->GetAbilitySystemComponent()->GetSet<UAttributeSetHealth>();
+	auto* victimActor = CurrentActorInfo->AvatarActor.Get();
+	auto* victim = Cast<IICharacter>(victimActor);
+	const auto* abilitySystemComponent = utils::UtilsLibrary::GetAbilitySystemComponent(victimActor);
+	const auto* attributeSetHealth = abilitySystemComponent ? abilitySystemComponent->GetSet<UAttributeSetHealth>() : nullptr;
+	if (!attributeSetHealth)
+		return;
 	const auto currentHealth = attributeSetHealth->GetHealth();
 		
 	if(victim)

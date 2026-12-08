@@ -15,7 +15,10 @@ public class BattleRoyaleTests : ModuleRules
                     //Automation tests (in order to include AutomationEditorCommon.h)
                     "UnrealEd",
                     //GAS
-                    "GameplayTags"
+                    "GameplayTags",
+                    "GameplayAbilities",
+                    //HUD widgets
+                    "UMG"
                 });
     }
 }

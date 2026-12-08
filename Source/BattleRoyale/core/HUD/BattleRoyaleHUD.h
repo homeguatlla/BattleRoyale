@@ -70,6 +70,9 @@ public:
 
 	ABattleRoyaleHUD();
 
+	// Null when the HUD doesn't use the visor.
+	UVisorLayer* GetVisorLayer() const { return mVisorLayer; }
+
 	// Visor HUD console commands
 	// Shows/hides the visor, restoring the legacy widgets it replaces, to compare both HUDs.
 	UFUNCTION(Exec)
@@ -82,6 +85,9 @@ public:
 	void VisorGlow(float strength, float radius);
 	UFUNCTION(Exec)
 	void VisorHealth(float health);
+	// 0 normal, 1 combat. UI only: repaints the HUD, the suit keeps its real mode.
+	UFUNCTION(Exec)
+	void VisorMode(int32 mode);
 
 protected:
 	virtual void BeginPlay() override;

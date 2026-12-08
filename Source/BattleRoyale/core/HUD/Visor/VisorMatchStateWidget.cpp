@@ -27,6 +27,7 @@ UVisorMatchStateWidget::UVisorMatchStateWidget(const FObjectInitializer& objectI
 	Anchors = FAnchors(0.5f, 0.0f);
 	Alignment = FVector2D(0.5f, 0.0f);
 	Position = FVector2D(0.0f, 6.0f);
+	CombatVisibility = EVisorCombatVisibility::Secondary;
 	// Nothing to show until the first alive count arrives.
 	SetVisibility(ESlateVisibility::Collapsed);
 }
@@ -55,14 +56,14 @@ void UVisorMatchStateWidget::BuildTree()
 	mModuleSize->AddChild(overlay);
 
 	UBorder* glowBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Glow"));
-	glowBorder->SetBrush(visor::MakeRoundedBrush(FLinearColor::Transparent, visor::WithAlpha(mAccent, 0.18f), 6.0f, 24.0f));
+	mGlowBorder = glowBorder;
 	UOverlaySlot* glowSlot = overlay->AddChildToOverlay(glowBorder);
 	glowSlot->SetHorizontalAlignment(HAlign_Fill);
 	glowSlot->SetVerticalAlignment(VAlign_Fill);
 	glowSlot->SetPadding(FMargin(-6.0f));
 
 	UBorder* panelBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
-	panelBorder->SetBrush(visor::MakeRoundedBrush(visor::PANEL_FILL, mAccent, 2.0f, 18.0f));
+	mPanelBorder = panelBorder;
 	panelBorder->SetPadding(FMargin(0.0f, 4.0f));
 	UOverlaySlot* panelSlot = overlay->AddChildToOverlay(panelBorder);
 	panelSlot->SetHorizontalAlignment(HAlign_Fill);
@@ -77,7 +78,7 @@ void UVisorMatchStateWidget::BuildTree()
 	bottomLineSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 1.0f));
 
 	UBorder* bottomLine = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("BottomLine"));
-	bottomLine->SetBrushColor(mAccent);
+	mBottomLine = bottomLine;
 	bottomLineSize->AddChild(bottomLine);
 
 	UHorizontalBox* row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Row"));
@@ -91,6 +92,7 @@ void UVisorMatchStateWidget::BuildTree()
 	UWidget* killsColumn = nullptr;
 	mKillsText = AddStat(row, TEXT("Kills"), TEXT("BAJAS"), visor::HIGHLIGHT, killsColumn);
 	mKillsText->SetText(FText::AsNumber(0));
+	ApplyModeColours();
 }
 
 UTextBlock* UVisorMatchStateWidget::AddStat(UPanelWidget* row, const TCHAR* name, const TCHAR* label, const FLinearColor& numberColor, UWidget*& outColumn)
@@ -127,7 +129,7 @@ UWidget* UVisorMatchStateWidget::AddSeparator(UPanelWidget* row)
 	separatorSlot->SetVerticalAlignment(VAlign_Center);
 
 	UBorder* separator = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	separator->SetBrushColor(visor::WithAlpha(mAccent, MATCH_STATE_SEPARATOR_ALPHA));
+	mSeparators.Add(separator);
 	separatorSize->AddChild(separator);
 	return separatorSize;
 }
@@ -155,5 +157,20 @@ void UVisorMatchStateWidget::OnRefreshNumKills_Implementation(int32 numKills)
 	if (mKillsText)
 	{
 		mKillsText->SetText(FText::AsNumber(numKills));
+	}
+}
+
+void UVisorMatchStateWidget::ApplyModeColours()
+{
+	if (mGlowBorder)
+		mGlowBorder->SetBrush(visor::MakeRoundedBrush(FLinearColor::Transparent, visor::WithAlpha(mAccent, 0.18f), 6.0f, 24.0f));
+	if (mPanelBorder)
+		mPanelBorder->SetBrush(visor::MakeRoundedBrush(mPanelFill, mAccent, 2.0f, 18.0f));
+	if (mBottomLine)
+		mBottomLine->SetBrushColor(mAccent);
+	for (const auto& separator : mSeparators)
+	{
+		if (separator)
+			separator->SetBrushColor(visor::WithAlpha(mAccent, MATCH_STATE_SEPARATOR_ALPHA));
 	}
 }

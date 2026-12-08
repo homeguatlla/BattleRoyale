@@ -62,14 +62,14 @@ void UVisorWeaponWidget::BuildTree()
 	moduleSize->AddChild(overlay);
 
 	UBorder* glowBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Glow"));
-	glowBorder->SetBrush(visor::MakeRoundedBrush(FLinearColor::Transparent, visor::WithAlpha(mAccent, 0.18f), 6.0f, 24.0f));
+	mGlowBorder = glowBorder;
 	UOverlaySlot* glowSlot = overlay->AddChildToOverlay(glowBorder);
 	glowSlot->SetHorizontalAlignment(HAlign_Fill);
 	glowSlot->SetVerticalAlignment(VAlign_Fill);
 	glowSlot->SetPadding(FMargin(-6.0f));
 
 	UBorder* panelBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
-	panelBorder->SetBrush(visor::MakeRoundedBrush(visor::PANEL_FILL, mAccent, 2.0f, 18.0f));
+	mPanelBorder = panelBorder;
 	panelBorder->SetPadding(FMargin(20.0f, 8.0f, 20.0f, 10.0f));
 	UOverlaySlot* panelSlot = overlay->AddChildToOverlay(panelBorder);
 	panelSlot->SetHorizontalAlignment(HAlign_Fill);
@@ -84,7 +84,7 @@ void UVisorWeaponWidget::BuildTree()
 	topLineSlot->SetPadding(FMargin(TOP_LINE_OFFSET, 0.0f, 0.0f, 0.0f));
 
 	UBorder* topLine = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TopLine"));
-	topLine->SetBrushColor(mAccent);
+	mTopLine = topLine;
 	topLineSize->AddChild(topLine);
 
 	UVerticalBox* column = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Column"));
@@ -154,6 +154,7 @@ void UVisorWeaponWidget::BuildTree()
 
 	RebuildMagazineCells();
 	RefreshAmmo(mAmmo, mMagazineCapacity);
+	ApplyModeColours();
 }
 
 void UVisorWeaponWidget::NativeConstruct()
@@ -271,4 +272,14 @@ void UVisorWeaponWidget::RebuildMagazineCells()
 		cellSlot->SetPadding(FMargin(1.0f, 0.0f));
 		mMagazineCells.Add(cell);
 	}
+}
+
+void UVisorWeaponWidget::ApplyModeColours()
+{
+	if (mGlowBorder)
+		mGlowBorder->SetBrush(visor::MakeRoundedBrush(FLinearColor::Transparent, visor::WithAlpha(mAccent, 0.18f), 6.0f, 24.0f));
+	if (mPanelBorder)
+		mPanelBorder->SetBrush(visor::MakeRoundedBrush(mPanelFill, mAccent, 2.0f, 18.0f));
+	if (mTopLine)
+		mTopLine->SetBrushColor(mAccent);
 }

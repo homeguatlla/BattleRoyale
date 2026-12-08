@@ -26,6 +26,10 @@ const FName TAG_STATE_SPRINTING = FName("State.Sprinting");
 const FName TAG_STATE_RELOADING = FName("State.Reloading");
 const FName TAG_STATE_CONSUMING = FName("State.Consuming");
 const FName TAG_STATE_EQUIPPING = FName("State.Equipping");
+// The suit is in combat mode (granted by USuitCombatGameplayEffect).
+const FName TAG_STATE_SUIT_COMBAT = FName("State.Suit.Combat");
+// SetByCaller duration of USuitCombatGameplayEffect.
+const FName TAG_DATA_SUIT_COMBAT_DURATION = FName("Data.Suit.CombatDuration");
 
 const FName TAG_GAMEPLAYCUE_JUMP("GameplayCue.Jump");
 const FName TAG_GAMEPLAYCUE_SPRINT("GameplayCue.Sprint");

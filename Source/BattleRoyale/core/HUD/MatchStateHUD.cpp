@@ -1,6 +1,7 @@
 #include "MatchStateHUD.h"
 
 #include "IMatchStatusHUD.h"
+#include "ISuitModeHUD.h"
 #include "BattleRoyale/BattleRoyaleGameInstance.h"
 #include "BattleRoyale/core/GameMode/IPlayerState.h"
 #include "BattleRoyale/core/GameMode/BattleRoyale/BattleRoyaleConfigurationInfo.h"
@@ -38,6 +39,7 @@ void AMatchStateHUD::BindToDelegate()
 		const auto eventDispatcher = gameInstance->GetEventDispatcher();
 		eventDispatcher->OnAnnounceTeamsAndPlayersAlive.AddUniqueDynamic(this, &ThisClass::OnTeamsAndPlayersAlive);
 		eventDispatcher->OnRefreshNumKills.AddUniqueDynamic(this, &ThisClass::OnRefreshNumKills);
+		eventDispatcher->OnSuitModeChanged.AddUniqueDynamic(this, &ThisClass::OnSuitModeChanged);
 	}
 }
 
@@ -73,4 +75,9 @@ void AMatchStateHUD::OnRefreshNumKills(int numKills)
 			IMatchStatusHUD::Execute_OnRefreshNumKills(widget, numKills);
 		}
 	}
+}
+
+void AMatchStateHUD::OnSuitModeChanged(ESuitMode suitMode)
+{
+	ISuitModeHUD::NotifySuitModeChanged(mHUDWidgets, suitMode);
 }

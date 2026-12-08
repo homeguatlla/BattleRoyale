@@ -3,11 +3,16 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
+#include "BattleRoyale/core/Character/Components/SuitMode.h"
+#include "BattleRoyale/core/HUD/PickupPromptData.h"
+#include "BattleRoyale/core/HUD/Visor/VisorCombatVisibility.h"
 #include "GameplayBlueprintFunctionLibrary.generated.h"
 
 class UInventoryItemStaticData;
 class IICharacter;
+class IPickupObject;
 /**
  * 
  */
@@ -34,4 +39,34 @@ public:
 	
 	UFUNCTION(BlueprintCallable, BlueprintPure)
 	static bool CanCharacterHealWith(const TScriptInterface<IICharacter>& character, TSubclassOf<UInventoryItemStaticData> InventoryItemHealStaticData);
+
+	// Suit mode given the suit tags of the character, by priority (combat wins).
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category="Suit")
+	static ESuitMode ResolveSuitMode(const FGameplayTagContainer& tags);
+
+	// A health change counts as damage when it comes from a gameplay effect and lowers the health.
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category="Hurt")
+	static bool IsHealthChangeDamage(float oldHealth, float newHealth, bool isFromGameplayEffect);
+
+	// What the HUD shows about an object the local player can pick up.
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category="Pickup")
+	static FPickupPromptData MakePickupPromptData(const TScriptInterface<IPickupObject>& pickable);
+
+	// The visor scans pickable objects only in normal mode: in combat it would get in the way.
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category="Pickup")
+	static bool ShouldShowPickupScan(ESuitMode suitMode, bool hasTarget);
+
+	// The 8 world corners of the object's box. Corner i has +X when bit 0 is set, +Y bit 1, +Z bit 2,
+	// so two corners share an edge when their indices differ in one bit.
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category="Pickup")
+	static TArray<FVector> GetPickupBoxCorners(const FPickupPromptData& data);
+
+	// Name of the key the player presses for the input bound to that character function
+	// (e.g. OnInputActionPickUp), read from the character's input mapping. The fallback when not found.
+	static FText GetInputKeyLabel(const APawn* pawn, const FName& functionName, const FText& fallback);
+
+	// Opacity of a visor module: full in normal mode; in combat it depends on how important the module is.
+	// A flashing secondary module (it has news) is fully visible for a moment.
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category="Visor")
+	static float GetVisorModuleOpacity(ESuitMode suitMode, EVisorCombatVisibility combatVisibility, bool isFlashing);
 };

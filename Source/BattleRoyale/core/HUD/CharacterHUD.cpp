@@ -4,6 +4,8 @@
 
 #include "IGameHUD.h"
 #include "IHealthHUD.h"
+#include "IPickupHUD.h"
+#include "ISuitModeHUD.h"
 #include "IPlayerHUD.h"
 #include "ISkillsHUD.h"
 #include "IWeaponHUD.h"
@@ -100,6 +102,11 @@ void ACharacterHUD::BindToDelegate()
 		eventDispatcher->OnStartSkillCooldown.AddDynamic(this, &ThisClass::OnStartSkillCoolDown);
 		eventDispatcher->OnStopSkillCooldown.AddDynamic(this, &ThisClass::OnStopSkillCoolDown);
 		eventDispatcher->OnToggleSkillsPanel.AddDynamic(this, &ThisClass::OnToggleSkillsPanel);
+
+		eventDispatcher->OnShowPickupPrompt.AddDynamic(this, &ThisClass::OnShowPickupPrompt);
+		eventDispatcher->OnHidePickupPrompt.AddDynamic(this, &ThisClass::OnHidePickupPrompt);
+
+		eventDispatcher->OnSuitModeChanged.AddDynamic(this, &ThisClass::OnSuitModeChanged);
 	}
 }
 
@@ -207,4 +214,25 @@ void ACharacterHUD::OnToggleSkillsPanel()
 	{
 		ISkillsHUD::Execute_OnToggleSkillsPanel(widget);
 	});
+}
+
+void ACharacterHUD::OnShowPickupPrompt(const FPickupPromptData& data)
+{
+	ForEachWidgetImplementing(UPickupHUD::StaticClass(), [&data](UUserWidget* widget)
+	{
+		IPickupHUD::Execute_OnShowPickupPrompt(widget, data);
+	});
+}
+
+void ACharacterHUD::OnHidePickupPrompt()
+{
+	ForEachWidgetImplementing(UPickupHUD::StaticClass(), [](UUserWidget* widget)
+	{
+		IPickupHUD::Execute_OnHidePickupPrompt(widget);
+	});
+}
+
+void ACharacterHUD::OnSuitModeChanged(ESuitMode suitMode)
+{
+	ISuitModeHUD::NotifySuitModeChanged(mHUDWidgets, suitMode);
 }

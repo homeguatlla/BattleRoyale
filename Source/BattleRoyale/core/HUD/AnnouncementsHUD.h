@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "GameFramework/Actor.h"
+#include "BattleRoyale/core/Character/Components/SuitMode.h"
 #include "AnnouncementsHUD.generated.h"
 
 class UVisorLayer;
@@ -38,6 +39,9 @@ private:
 
 	UFUNCTION()
 	void OnAnnounceTeamsAndPlayersAlive(uint8 numTeams, uint8 numPlayers);
+
+	UFUNCTION()
+	void OnSuitModeChanged(ESuitMode suitMode);
 
 	UPROPERTY()
 	TArray<UUserWidget*> mHUDWidgets;

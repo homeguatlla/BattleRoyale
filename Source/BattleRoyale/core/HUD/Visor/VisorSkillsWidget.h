@@ -32,13 +32,17 @@ public:
 	virtual void OnStopSkillCooldown_Implementation(const FGameplayTag& skillTag) override {}
 	virtual void OnToggleSkillsPanel_Implementation() override;
 
-	// Key that toggles the panel, shown in the hint under the skills. It has to match the input mapping.
+	// The "[TAB] ..." hint under the skills is drawn right now. Never in combat.
+	bool IsToggleHintVisible() const;
+
+	// Key shown in the hint when the toggle key can't be read from the character's input mapping.
 	UPROPERTY(EditDefaultsOnly, Category = "Visor|Skills")
 	FText ToggleKeyLabel = FText::FromString(TEXT("TAB"));
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeDestruct() override;
+	virtual void ApplyModeColours() override;
 
 private:
 	struct FSkillSlot
@@ -54,6 +58,8 @@ private:
 		TWeakObjectPtr<UVisorRing> ring;
 		TWeakObjectPtr<UWidget> icon;
 		TWeakObjectPtr<UTextBlock> countdown;
+		// Only when the skill has a key label.
+		TWeakObjectPtr<UBorder> keyBadge;
 	};
 
 	void BuildTree();

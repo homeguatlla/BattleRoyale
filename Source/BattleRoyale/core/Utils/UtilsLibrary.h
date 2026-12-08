@@ -205,6 +205,19 @@ class BATTLEROYALE_API UtilsLibrary
 			return mapName;
 		}
 
+	// Ability system of an actor: the engine way (IAbilitySystemInterface or a component) or, for our
+	// characters, the one in their player state.
+	static UAbilitySystemComponent* GetAbilitySystemComponent(const AActor* actor)
+	{
+		if (!actor)
+			return nullptr;
+		if (auto* abilitySystemComponent = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(const_cast<AActor*>(actor)))
+			return abilitySystemComponent;
+		const auto* character = Cast<IICharacter>(actor);
+		const auto* abilitySystemInterface = character ? character->GetAbilitySystemComponent() : nullptr;
+		return abilitySystemInterface ? abilitySystemInterface->GetAbilitySystemComponent() : nullptr;
+	}
+
 	template<typename TargetDataClass, typename = typename TEnableIf<TIsDerivedFrom<TargetDataClass, FGameplayAbilityTargetData>::IsDerived>::Type>
 	static bool RetrieveGameplayEventTargetData(const FGameplayEventData* Payload, TargetDataClass& data)
 	{

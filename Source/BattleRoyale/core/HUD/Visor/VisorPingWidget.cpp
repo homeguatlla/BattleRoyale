@@ -24,6 +24,8 @@ UVisorPingWidget::UVisorPingWidget(const FObjectInitializer& objectInitializer) 
 	Anchors = FAnchors(0.0f, 0.0f);
 	Alignment = FVector2D(0.0f, 0.0f);
 	Position = FVector2D(32.0f, 24.0f);
+	// In combat the suit mode tag takes this corner.
+	CombatVisibility = EVisorCombatVisibility::Hidden;
 	// Nothing to show until the first ping arrives.
 	SetVisibility(ESlateVisibility::Collapsed);
 }

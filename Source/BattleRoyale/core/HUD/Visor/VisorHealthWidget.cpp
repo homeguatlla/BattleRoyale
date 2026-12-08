@@ -169,7 +169,9 @@ void UVisorHealthWidget::ApplyStyle()
 	const float pulse = isCritical ? 0.5f + 0.5f * FMath::Sin(mVisualsTime * 2.0f * PI * 1.8f) : 0.0f;
 
 	const FLinearColor stateColor = FMath::Lerp(FMath::Lerp(mAccent, HURT, hurt), CRITICAL, critical);
-	const FLinearColor fillColor = FMath::Lerp(FMath::Lerp(HEALTHY, HURT, hurt), CRITICAL, critical);
+	// Healthy follows the suit mode (blue in normal, red in combat).
+	const FLinearColor healthy = GetSuitMode() == ESuitMode::Combat ? visor::WithAlpha(mPanelFill, 1.0f) : HEALTHY;
+	const FLinearColor fillColor = FMath::Lerp(FMath::Lerp(healthy, HURT, hurt), CRITICAL, critical);
 	float fillAlpha = FMath::Lerp(FMath::Lerp(0.30f, 0.34f, hurt), 0.52f, critical) + pulse * 0.22f;
 	FLinearColor fill = visor::WithAlpha(fillColor, fillAlpha);
 	if (mDamageFlash > 0.0f)

@@ -5,6 +5,8 @@
 #include "Inventory/InventoryBag.h"
 #include "BattleRoyale/core/PickableObjects/IPickupObject.h"
 #include "Delegates/DelegateCombinations.h"
+#include "BattleRoyale/core/Character/Components/SuitMode.h"
+#include "BattleRoyale/core/HUD/PickupPromptData.h"
 #include "EventDispatcher.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnEquippedWeapon, TScriptInterface<IWeapon>, weapon);
@@ -40,6 +42,11 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnStartSkillCooldown, const FGamepl
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnStopSkillCooldown, const FGameplayTag&, skillTag);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnInitializeSkills, const TArray<FSkillData>&, skills);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnToggleSkillsPanel);
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnShowPickupPrompt, const FPickupPromptData&, data);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnHidePickupPrompt);
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSuitModeChanged, ESuitMode, suitMode);
 
 UCLASS(Blueprintable)
 class BATTLEROYALE_API UEventDispatcher : public UObject
@@ -128,4 +135,15 @@ public:
 	// The local player asked to show/hide the full skills panel (only skills on cooldown are shown otherwise).
 	UPROPERTY(BlueprintAssignable, Category="Skills")
 	FOnToggleSkillsPanel OnToggleSkillsPanel;
+
+	// The local player can pick up an object (pickup indicator shown).
+	UPROPERTY(BlueprintAssignable, Category="Pickup")
+	FOnShowPickupPrompt OnShowPickupPrompt;
+
+	UPROPERTY(BlueprintAssignable, Category="Pickup")
+	FOnHidePickupPrompt OnHidePickupPrompt;
+
+	// The suit of the local player changed its mode (USuitComponent).
+	UPROPERTY(BlueprintAssignable, Category="Suit")
+	FOnSuitModeChanged OnSuitModeChanged;
 };

@@ -108,11 +108,18 @@ void UVisorLayer::AddModule(UVisorModuleWidget* module)
 		return;
 	}
 
+	module->SetVisorLayer(this);
 	UCanvasPanelSlot* moduleSlot = mRoot->AddChildToCanvas(module);
 	moduleSlot->SetAnchors(module->Anchors);
 	moduleSlot->SetAlignment(module->Alignment);
 	moduleSlot->SetAutoSize(true);
-	if (module->Anchors.IsStretchedHorizontal())
+	if (module->Anchors.IsStretchedHorizontal() && module->Anchors.IsStretchedVertical())
+	{
+		// Covers the whole visor (e.g. the pickup scan, which draws over objects anywhere): Position is the margin.
+		moduleSlot->SetAutoSize(false);
+		moduleSlot->SetOffsets(FMargin(module->Position.X, module->Position.Y, module->Position.X, module->Position.Y));
+	}
+	else if (module->Anchors.IsStretchedHorizontal())
 	{
 		// Auto size only applies to the vertical axis then: Position.X is the margin on both sides.
 		moduleSlot->SetOffsets(FMargin(module->Position.X, module->Position.Y, module->Position.X, 0.0f));
@@ -168,11 +175,11 @@ void UVisorLayer::ApplyProjection()
 		return;
 	}
 
-	const float aspect = mLastViewportSize.Y > 0.0f ? mLastViewportSize.X / mLastViewportSize.Y : 16.0f / 9.0f;
-	material->SetScalarParameterValue(TEXT("TanHalfFov"), FMath::Tan(FMath::DegreesToRadians(mFieldOfView * 0.5f)));
-	material->SetScalarParameterValue(TEXT("Aspect"), aspect);
-	material->SetScalarParameterValue(TEXT("ArcAngle"), FMath::DegreesToRadians(ArcAngle));
-	material->SetScalarParameterValue(TEXT("VerticalCurve"), VerticalCurve);
+	const auto projection = GetProjection();
+	material->SetScalarParameterValue(TEXT("TanHalfFov"), projection.TanHalfFov);
+	material->SetScalarParameterValue(TEXT("Aspect"), projection.Aspect);
+	material->SetScalarParameterValue(TEXT("ArcAngle"), projection.ArcAngle);
+	material->SetScalarParameterValue(TEXT("VerticalCurve"), projection.VerticalCurve);
 	material->SetScalarParameterValue(TEXT("GlowStrength"), GlowStrength);
 	material->SetScalarParameterValue(TEXT("GlowRadius"), GlowRadius);
 }
@@ -191,4 +198,15 @@ void UVisorLayer::SetGlow(float strength, float radius)
 {
 	GlowStrength = FMath::Max(strength, 0.0f);
 	GlowRadius = FMath::Max(radius, 0.0f);
+}
+
+FVisorProjection UVisorLayer::GetProjection() const
+{
+	const auto viewportSize = GetViewportSize();
+	FVisorProjection projection;
+	projection.TanHalfFov = FMath::Tan(FMath::DegreesToRadians(mFieldOfView * 0.5f));
+	projection.Aspect = viewportSize.Y > 0.0f ? viewportSize.X / viewportSize.Y : 16.0f / 9.0f;
+	projection.ArcAngle = FMath::DegreesToRadians(ArcAngle);
+	projection.VerticalCurve = VerticalCurve;
+	return projection;
 }

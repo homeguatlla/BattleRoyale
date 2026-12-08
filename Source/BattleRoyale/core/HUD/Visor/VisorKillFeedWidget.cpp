@@ -27,6 +27,8 @@ UVisorKillFeedWidget::UVisorKillFeedWidget(const FObjectInitializer& objectIniti
 	Anchors = FAnchors(1.0f, 0.0f);
 	Alignment = FVector2D(1.0f, 0.0f);
 	Position = FVector2D(-40.0f, 24.0f);
+	// Faded in combat; a new death shows it fully for a moment.
+	CombatVisibility = EVisorCombatVisibility::Secondary;
 }
 
 void UVisorKillFeedWidget::BuildTree()
@@ -37,6 +39,7 @@ void UVisorKillFeedWidget::BuildTree()
 
 void UVisorKillFeedWidget::OnAnnounceNewDeath_Implementation(const FString& killerName, const FString& victimName)
 {
+	Flash();
 	if (!mEntriesBox)
 	{
 		return;
@@ -68,7 +71,7 @@ UWidget* UVisorKillFeedWidget::MakeEntry(const FString& killerName, const FStrin
 
 	const FString entryName = FString::Printf(TEXT("Entry%d"), mNumEntriesCreated++);
 	const FLinearColor outline = isLocalKiller || isLocalVictim ? visor::HIGHLIGHT : visor::WithAlpha(mAccent, 0.7f);
-	UOverlay* panel = MakeAngledPanel(entryName, visor::PANEL_FILL, outline, isLocalKiller ? 0.35f : 0.15f);
+	UOverlay* panel = MakeAngledPanel(entryName, mPanelFill, outline, isLocalKiller ? 0.35f : 0.15f);
 
 	UHorizontalBox* row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), FName(entryName + TEXT("Row")));
 	const FSlateFontInfo nameFont = visor::Font(TEXT("ChakraPetch-SemiBold"), 15);

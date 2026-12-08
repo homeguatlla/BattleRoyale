@@ -5,6 +5,7 @@
 #include "BattleRoyale/core/HUD/IMatchStatusHUD.h"
 #include "VisorMatchStateWidget.generated.h"
 
+class UBorder;
 class UPanelWidget;
 class USizeBox;
 class UTextBlock;
@@ -27,6 +28,7 @@ public:
 	virtual void OnRefreshNumKills_Implementation(int32 numKills) override;
 
 protected:
+	virtual void ApplyModeColours() override;
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 
 private:
@@ -48,4 +50,12 @@ private:
 	UWidget* mTeamsColumn = nullptr;
 	UPROPERTY()
 	UWidget* mTeamsSeparator = nullptr;
+	UPROPERTY()
+	UBorder* mGlowBorder = nullptr;
+	UPROPERTY()
+	UBorder* mPanelBorder = nullptr;
+	UPROPERTY()
+	UBorder* mBottomLine = nullptr;
+	UPROPERTY()
+	TArray<TObjectPtr<UBorder>> mSeparators;
 };

@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
+#include "InputCoreTypes.h"
 #include "InputMappingContextWithBindings.generated.h"
 
 class UInputActionBindings;
@@ -27,4 +28,6 @@ class BATTLEROYALE_API UInputMappingContextWithBindings : public UDataAsset
 public:
 	UInputMappingContext* GetContext() const { return Context; }
 	void BindInputs(UEnhancedInputComponentBase* enhancedInputComponent, UObject* owner);
+	// Key mapped to the input action bound to that function (e.g. OnInputActionPickUp). Invalid if none.
+	FKey FindKeyBoundTo(const FName& functionName) const;
 };

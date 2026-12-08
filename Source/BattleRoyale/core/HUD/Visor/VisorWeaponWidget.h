@@ -32,6 +32,7 @@ public:
 	virtual void OnRefreshTotalAmmo_Implementation(int32 totalAmmo) override;
 
 protected:
+	virtual void ApplyModeColours() override;
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeConstruct() override;
 
@@ -58,4 +59,10 @@ private:
 
 	int32 mAmmo = 0;
 	int32 mMagazineCapacity = 0;
+	UPROPERTY()
+	UBorder* mGlowBorder = nullptr;
+	UPROPERTY()
+	UBorder* mPanelBorder = nullptr;
+	UPROPERTY()
+	UBorder* mTopLine = nullptr;
 };

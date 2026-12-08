@@ -25,3 +25,27 @@ void UInputMappingContextWithBindings::BindInputs(UEnhancedInputComponentBase* e
 		}
 	}
 }
+
+FKey UInputMappingContextWithBindings::FindKeyBoundTo(const FName& functionName) const
+{
+	if (!Context)
+		return FKey();
+	for (const auto& mapping : Context->GetMappings())
+	{
+		if (!mapping.Action)
+			continue;
+		for (auto* inputActionBinding : InputActionBindings)
+		{
+			if (!inputActionBinding || inputActionBinding->GetInputActionName() != mapping.Action->GetName())
+				continue;
+			auto isBound = false;
+			inputActionBinding->PerformActionForEachEvent([&isBound, &functionName](const FInputBindingData& event)
+			{
+				isBound |= event.FunctionName == functionName;
+			});
+			if (isBound)
+				return mapping.Key;
+		}
+	}
+	return FKey();
+}

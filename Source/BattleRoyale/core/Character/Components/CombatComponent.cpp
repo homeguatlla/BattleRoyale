@@ -218,6 +218,22 @@ void UCombatComponent::SwapWeaponsServer(const TScriptInterface<IIInventoryCompo
 	}
 }
 
+void UCombatComponent::NotifyTriggerPulledServer()
+{
+	if (GetOwner() && GetOwner()->HasAuthority())
+	{
+		OnTriggerPulled.Broadcast();
+	}
+}
+
+void UCombatComponent::NotifyTriggerReleasedServer()
+{
+	if (GetOwner() && GetOwner()->HasAuthority())
+	{
+		OnTriggerReleased.Broadcast();
+	}
+}
+
 void UCombatComponent::Shoot()
 {
 	//We shoot, and then if is still fire button pressed we start the timer.

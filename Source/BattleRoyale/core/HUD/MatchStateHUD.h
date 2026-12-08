@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "BattleRoyale/core/Character/Components/SuitMode.h"
 #include "MatchStateHUD.generated.h"
 
 class UVisorLayer;
@@ -28,6 +29,8 @@ private:
 	void OnTeamsAndPlayersAlive(uint8 numTeams, uint8 numPlayers);
 	UFUNCTION()
 	void OnRefreshNumKills(int numKills);
+	UFUNCTION()
+	void OnSuitModeChanged(ESuitMode suitMode);
 
 	UPROPERTY()
 	TArray<UUserWidget*> mHUDWidgets;

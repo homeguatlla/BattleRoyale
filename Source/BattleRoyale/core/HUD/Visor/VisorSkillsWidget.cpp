@@ -1,5 +1,8 @@
 #include "VisorSkillsWidget.h"
 
+#include "BattleRoyale/core/Character/CharacterBase.h"
+#include "BattleRoyale/core/Utils/GameplayBlueprintFunctionLibrary.h"
+
 #include "VisorRing.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -187,7 +190,7 @@ void UVisorSkillsWidget::AddSlot(const FSkillData& skill)
 	if (!skill.KeyLabel.IsEmpty())
 	{
 		UBorder* keyBadge = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), FName(slotName + TEXT("KeyBadge")));
-		keyBadge->SetBrush(visor::MakeRoundedBrush(mAccent, FLinearColor::Transparent, 0.0f, 3.0f));
+		skillSlot.keyBadge = keyBadge;
 		keyBadge->SetPadding(FMargin(6.0f, 0.0f));
 		UTextBlock* keyText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), FName(slotName + TEXT("Key")));
 		keyText->SetText(skill.KeyLabel);
@@ -214,6 +217,15 @@ void UVisorSkillsWidget::OnStartSkillCooldown_Implementation(const FGameplayTag&
 	skillSlot->readyFlash = 0.0f;
 	RefreshSlot(*skillSlot);
 	ShowHint();
+}
+
+void UVisorSkillsWidget::ApplyModeColours()
+{
+	for (const FSkillSlot& skillSlot : mSlots)
+	{
+		RefreshSlot(skillSlot);
+	}
+	RefreshHint();
 }
 
 void UVisorSkillsWidget::OnToggleSkillsPanel_Implementation()
@@ -270,6 +282,9 @@ void UVisorSkillsWidget::TickCooldowns()
 
 void UVisorSkillsWidget::RefreshSlot(const FSkillSlot& skillSlot) const
 {
+	if (auto* keyBadge = skillSlot.keyBadge.Get())
+		keyBadge->SetBrush(visor::MakeRoundedBrush(mAccent, FLinearColor::Transparent, 0.0f, 3.0f));
+
 	UWidget* root = skillSlot.root.Get();
 	UBorder* disc = skillSlot.disc.Get();
 	UVisorRing* ring = skillSlot.ring.Get();
@@ -312,6 +327,11 @@ void UVisorSkillsWidget::RefreshSlot(const FSkillSlot& skillSlot) const
 	}
 }
 
+bool UVisorSkillsWidget::IsToggleHintVisible() const
+{
+	return mHint && mHint->GetVisibility() != ESlateVisibility::Hidden && mHint->GetRenderOpacity() > 0.0f;
+}
+
 void UVisorSkillsWidget::RefreshHint() const
 {
 	if (!mHint || !mHintText)
@@ -324,12 +344,15 @@ void UVisorSkillsWidget::RefreshHint() const
 	{
 		return skillSlot.remaining > 0.0f || skillSlot.readyFlash > 0.0f;
 	});
-	const bool isShown = mHintTime > 0.0f && isAnySkillVisible;
+	// In combat the hint is noise: the player already knows the key.
+	const bool isShown = mHintTime > 0.0f && isAnySkillVisible && GetSuitMode() == ESuitMode::Normal;
 	mHint->SetVisibility(isShown ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
 	mHint->SetRenderOpacity(FMath::Clamp(mHintTime / SKILLS_HINT_FADE_DURATION, 0.0f, 1.0f));
 
 	const TCHAR* action = mIsExpanded ? TEXT("OCULTAR") : TEXT("HABILIDADES");
-	mHintText->SetText(FText::FromString(FString::Printf(TEXT("[%s] %s"), *ToggleKeyLabel.ToString(), action)));
+	const auto keyLabel = UGameplayBlueprintFunctionLibrary::GetInputKeyLabel(GetOwningPlayerPawn(),
+		GET_FUNCTION_NAME_CHECKED(ACharacterBase, OnInputActionToggleSkills), ToggleKeyLabel);
+	mHintText->SetText(FText::FromString(FString::Printf(TEXT("[%s] %s"), *keyLabel.ToString(), action)));
 }
 
 void UVisorSkillsWidget::StartTicking()

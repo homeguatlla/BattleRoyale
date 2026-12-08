@@ -15,6 +15,9 @@ class UBattleRoyaleGameInstance;
 class ACharacterBase;
 class IWeapon;
 
+DECLARE_MULTICAST_DELEGATE(FOnTriggerPulled);
+DECLARE_MULTICAST_DELEGATE(FOnTriggerReleased);
+
 USTRUCT()
 struct BATTLEROYALE_API FShootingData
 {
@@ -61,6 +64,12 @@ public:
 	UCombatComponent();
 	
 	virtual void InitializeComponent() override;
+
+	// Server: the shoot ability started (the trigger is pulled) / ended (released). Raised by the ability.
+	virtual void NotifyTriggerPulledServer() override;
+	virtual void NotifyTriggerReleasedServer() override;
+	FOnTriggerPulled OnTriggerPulled;
+	FOnTriggerReleased OnTriggerReleased;
 	
 	UFUNCTION(BlueprintCallable, Category = "IGunComponent")
 	virtual TScriptInterface<IWeapon> GetEquippedWeapon() const override;

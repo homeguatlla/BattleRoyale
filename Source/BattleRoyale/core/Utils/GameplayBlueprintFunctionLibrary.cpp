@@ -2,11 +2,19 @@
 
 
 #include "GameplayBlueprintFunctionLibrary.h"
+
+#include "BattleRoyale/core/HUD/Visor/VisorStyle.h"
+#include "BattleRoyale/core/Character/CharacterBase.h"
+#include "BattleRoyale/core/Utils/Input/InputMappingContextWithBindings.h"
+#include "BattleRoyale/core/Abilities/GameplayTagsList.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Inventory/InventoryItemStaticData.h"
 #include "BattleRoyale/core/Character/ICharacter.h"
 #include "BattleRoyale/core/Character/Components/HurtComponent.h"
 #include "BattleRoyale/core/Character/Components/IInventoryComponent.h"
+#include "BattleRoyale/core/PickableObjects/IPickupObject.h"
+#include "Components/MeshComponent.h"
+#include "GameFramework/Actor.h"
 
 
 UMaterialInstanceDynamic* UGameplayBlueprintFunctionLibrary::CreateAndAssignMaterialInstanceDynamicToMeshFromActor(AActor* actor)
@@ -96,4 +104,82 @@ bool UGameplayBlueprintFunctionLibrary::CanCharacterHealWith(const TScriptInterf
 		return false;
 	
 	return true;
+}
+
+ESuitMode UGameplayBlueprintFunctionLibrary::ResolveSuitMode(const FGameplayTagContainer& tags)
+{
+	// Highest priority first.
+	if (tags.HasTagExact(FGameplayTag::RequestGameplayTag(TAG_STATE_SUIT_COMBAT)))
+		return ESuitMode::Combat;
+	return ESuitMode::Normal;
+}
+
+bool UGameplayBlueprintFunctionLibrary::IsHealthChangeDamage(float oldHealth, float newHealth, bool isFromGameplayEffect)
+{
+	return isFromGameplayEffect && newHealth < oldHealth;
+}
+
+FPickupPromptData UGameplayBlueprintFunctionLibrary::MakePickupPromptData(const TScriptInterface<IPickupObject>& pickable)
+{
+	FPickupPromptData data;
+	if (const auto* pickableObject = pickable.GetInterface())
+	{
+		data.Name = pickableObject->GetPickableName();
+		data.Location = pickableObject->GetLocation();
+		data.Value = pickableObject->GetValue();
+	}
+
+	const auto* actor = Cast<AActor>(pickable.GetObject());
+	if (!actor)
+		return data;
+
+	// The visible volume: only the meshes (the pickup collision sphere is much bigger than the object),
+	// measured along the actor's own axes so the box fits the object however it lies.
+	const auto actorFrame = FTransform(actor->GetActorQuat(), actor->GetActorLocation());
+	FBox meshesBounds(ForceInit);
+	actor->ForEachComponent<UMeshComponent>(false, [&meshesBounds, &actorFrame](const UMeshComponent* mesh)
+	{
+		if (mesh->IsVisible())
+			meshesBounds += mesh->CalcBounds(mesh->GetComponentTransform().GetRelativeTransform(actorFrame)).GetBox();
+	});
+	if (!meshesBounds.IsValid)
+		return data;
+	data.Location = actorFrame.TransformPosition(meshesBounds.GetCenter());
+	data.Extent = meshesBounds.GetExtent();
+	data.Rotation = actorFrame.GetRotation();
+	return data;
+}
+
+TArray<FVector> UGameplayBlueprintFunctionLibrary::GetPickupBoxCorners(const FPickupPromptData& data)
+{
+	// TODO(TDD)
+	return {};
+}
+
+FText UGameplayBlueprintFunctionLibrary::GetInputKeyLabel(const APawn* pawn, const FName& functionName, const FText& fallback)
+{
+	const auto* character = Cast<ACharacterBase>(pawn);
+	const auto* mappingContext = character ? character->GetDefaultMappingContext() : nullptr;
+	const auto key = mappingContext ? mappingContext->FindKeyBoundTo(functionName) : FKey();
+	return key.IsValid() ? key.GetDisplayName(false) : fallback;
+}
+
+bool UGameplayBlueprintFunctionLibrary::ShouldShowPickupScan(ESuitMode suitMode, bool hasTarget)
+{
+	return hasTarget && suitMode == ESuitMode::Normal;
+}
+
+float UGameplayBlueprintFunctionLibrary::GetVisorModuleOpacity(ESuitMode suitMode, EVisorCombatVisibility combatVisibility, bool isFlashing)
+{
+	if (suitMode == ESuitMode::Normal)
+		return 1.0f;
+	switch (combatVisibility)
+	{
+	case EVisorCombatVisibility::Secondary:
+		return isFlashing ? 1.0f : visor::COMBAT_SECONDARY_OPACITY;
+	case EVisorCombatVisibility::Hidden:
+		return 0.0f;
+	default:
+		return 1.0f;
+	}
 }

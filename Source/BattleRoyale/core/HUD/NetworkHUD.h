@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "BattleRoyale/core/Character/Components/SuitMode.h"
 #include "NetworkHUD.generated.h"
 
 class UVisorLayer;
@@ -26,6 +27,8 @@ private:
 	
 	UFUNCTION()
 	void OnShowConnectivity(int ping);
+	UFUNCTION()
+	void OnSuitModeChanged(ESuitMode suitMode);
 
 	UPROPERTY()
 	TArray<UUserWidget*> mHUDWidgets;

@@ -18,6 +18,7 @@
 struct FInputActionValue;
 class UInputMappingContextWithBindings;
 class UPickupSelectorComponent;
+class USuitComponent;
 class IWeapon;
 class IIPlayerState;
 class UInputComponent;
@@ -91,6 +92,10 @@ class BATTLEROYALE_API ACharacterBase : public ACharacter, public IICharacter
 
 	UPROPERTY(Replicated, VisibleAnywhere)
 	UPickupSelectorComponent* PickupSelectorComponent = nullptr;
+
+	// VisibleAnywhere: an editable component pointer can get serialised as None in the Blueprint children.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, meta = (AllowPrivateAccess = "true"))
+	USuitComponent* SuitComponent = nullptr;
 	
 	bool mIsInvulnerable = false;
 
@@ -222,6 +227,8 @@ public:
 	virtual TScriptInterface<IIFootstepsComponent> GetFootstepsComponent() const override { return FootstepsComponent; }
 	virtual TScriptInterface<IIInventoryComponent> GetInventoryComponent() const override { return InventoryComponent; }
 	virtual UPickupSelectorComponent* GetPickupSelectorComponent() const override { return PickupSelectorComponent; }
+	USuitComponent* GetSuitComponent() const { return SuitComponent; }
+	UInputMappingContextWithBindings* GetDefaultMappingContext() const { return DefaultMappingContext; }
 	
 	virtual IAbilitySystemInterface* GetAbilitySystemComponent() const override;
 	virtual IIAbilitySystemInterfaceBase* GetAbilitySystemComponentBase() const override;

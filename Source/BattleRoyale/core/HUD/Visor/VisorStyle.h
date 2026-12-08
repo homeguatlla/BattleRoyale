@@ -10,8 +10,14 @@
  */
 namespace visor
 {
+	// Normal (exploration) mode.
 	BATTLEROYALE_API extern const FLinearColor ACCENT;
 	BATTLEROYALE_API extern const FLinearColor PANEL_FILL;
+	// Combat mode.
+	BATTLEROYALE_API extern const FLinearColor ACCENT_COMBAT;
+	BATTLEROYALE_API extern const FLinearColor PANEL_FILL_COMBAT;
+	// Opacity of the secondary modules in combat (match state, kill feed).
+	constexpr float COMBAT_SECONDARY_OPACITY = 0.22f;
 	BATTLEROYALE_API extern const FLinearColor TEXT_MAIN;
 	BATTLEROYALE_API extern const FLinearColor TEXT_SUB;
 	// Warnings that need an action, e.g. reload.

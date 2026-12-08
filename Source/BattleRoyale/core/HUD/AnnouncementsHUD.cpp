@@ -2,6 +2,7 @@
 
 #include "AnnouncementsHUD.h"
 #include "IAnnouncementHUD.h"
+#include "ISuitModeHUD.h"
 #include "BattleRoyale/BattleRoyaleGameInstance.h"
 #include "BattleRoyale/core/GameMode/IPlayerState.h"
 #include "Blueprint/UserWidget.h"
@@ -41,6 +42,7 @@ void AAnnouncementsHUD::BindToDelegate()
 		eventDispatcher->OnPlayerDead.AddUniqueDynamic(this, &ThisClass::OnPlayerDead);
 		eventDispatcher->OnAnnouncePlayerWon.AddUniqueDynamic(this, &ThisClass::OnAnnouncePlayerWon);
 		eventDispatcher->OnAnnounceTeamsAndPlayersAlive.AddUniqueDynamic(this, &ThisClass::OnAnnounceTeamsAndPlayersAlive);
+		eventDispatcher->OnSuitModeChanged.AddUniqueDynamic(this, &ThisClass::OnSuitModeChanged);
 	}
 }
 
@@ -117,4 +119,9 @@ void AAnnouncementsHUD::OnAnnounceTeamsAndPlayersAlive(uint8 numTeams, uint8 num
 			IAnnouncementHUD::Execute_OnAnnounceTeamsAndPlayersAlive(widget, numTeams, numPlayers);
 		}
 	}
+}
+
+void AAnnouncementsHUD::OnSuitModeChanged(ESuitMode suitMode)
+{
+	ISuitModeHUD::NotifySuitModeChanged(mHUDWidgets, suitMode);
 }

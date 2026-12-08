@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "BattleRoyale/core/PickableObjects/Weapons/IWeapon.h"
 #include "Blueprint/UserWidget.h"
+#include "BattleRoyale/core/Character/Components/SuitMode.h"
 #include "CharacterHUD.generated.h"
 
 class UVisorLayer;
@@ -63,6 +64,12 @@ private:
 	void OnStopSkillCoolDown(const FGameplayTag& skillTag);
 	UFUNCTION()
 	void OnToggleSkillsPanel();
+	UFUNCTION()
+	void OnShowPickupPrompt(const FPickupPromptData& data);
+	UFUNCTION()
+	void OnHidePickupPrompt();
+	UFUNCTION()
+	void OnSuitModeChanged(ESuitMode suitMode);
 
 	UPROPERTY()
 	TArray<UUserWidget*> mHUDWidgets;

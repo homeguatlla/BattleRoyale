@@ -55,6 +55,13 @@ void UAbilityShootProjectileGun::ActivateAbility(const FGameplayAbilitySpecHandl
 
 		if (mCharacter != nullptr)
 		{
+			// The ability is LocalPredicted, so it runs on the server too: tell it the trigger is pulled.
+			if (ActorInfo->IsNetAuthority())
+			{
+				mCharacter->GetGunComponent()->NotifyTriggerPulledServer();
+				mIsTriggerPulledNotified = true;
+			}
+
 			const auto abilitySystemComponent = mCharacter->GetAbilitySystemComponentBase();
 			check(abilitySystemComponent);
 			m_StopShootingHandle = abilitySystemComponent->RegisterGameplayEvent(
@@ -74,6 +81,21 @@ void UAbilityShootProjectileGun::ActivateAbility(const FGameplayAbilitySpecHandl
 			}
 		}
 	}
+}
+
+void UAbilityShootProjectileGun::EndAbility(const FGameplayAbilitySpecHandle Handle,
+	const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo,
+	bool bReplicateEndAbility, bool bWasCancelled)
+{
+	if (mIsTriggerPulledNotified)
+	{
+		mIsTriggerPulledNotified = false;
+		if (mCharacter)
+		{
+			mCharacter->GetGunComponent()->NotifyTriggerReleasedServer();
+		}
+	}
+	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }
 
 bool UAbilityShootProjectileGun::CanActivateAbility(const FGameplayAbilitySpecHandle Handle,

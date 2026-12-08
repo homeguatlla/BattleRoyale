@@ -4,6 +4,7 @@
 #include "NetworkHUD.h"
 
 #include "IConnectivityHUD.h"
+#include "ISuitModeHUD.h"
 #include "BattleRoyale/BattleRoyaleGameInstance.h"
 #include "Blueprint/UserWidget.h"
 #include "Kismet/GameplayStatics.h"
@@ -35,6 +36,7 @@ void ANetworkHUD::BindToDelegate()
 	{
 		const auto eventDispatcher = gameInstance->GetEventDispatcher();
 		eventDispatcher->OnShowConnectivity.AddDynamic(this, &ThisClass::OnShowConnectivity);
+		eventDispatcher->OnSuitModeChanged.AddDynamic(this, &ThisClass::OnSuitModeChanged);
 	}
 }
 
@@ -47,4 +49,9 @@ void ANetworkHUD::OnShowConnectivity(int ping)
 			IConnectivityHUD::Execute_OnShowConnectivity(widget, ping);
 		}
 	}
+}
+
+void ANetworkHUD::OnSuitModeChanged(ESuitMode suitMode)
+{
+	ISuitModeHUD::NotifySuitModeChanged(mHUDWidgets, suitMode);
 }

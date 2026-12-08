@@ -4,7 +4,11 @@
 #include "AbilityPickupIndicator.h"
 
 #include "GameplayTagsList.h"
+#include "BattleRoyale/BattleRoyaleGameInstance.h"
 #include "BattleRoyale/core/Character/CharacterBase.h"
+#include "BattleRoyale/core/PickableObjects/PickableObjectBase.h"
+#include "BattleRoyale/core/Utils/EventDispatcher.h"
+#include "BattleRoyale/core/Utils/GameplayBlueprintFunctionLibrary.h"
 #include "BattleRoyale/core/Utils/UtilsLibrary.h"
 #include "BattleRoyale/core/Utils/TargetDatas/TargetDataPickupObject.h"
 
@@ -61,6 +65,10 @@ void UAbilityPickupIndicator::ActivateAbility(const FGameplayAbilitySpecHandle H
 	if(IsLocallyControlled())
 	{
 		OnShowPickupIndicator(pickupIndicatorData.mPickableObject, pickupIndicatorData.GetLocation());
+		if (UBattleRoyaleGameInstance* gameInstance = Cast<UBattleRoyaleGameInstance>(ActorInfo->AvatarActor->GetGameInstance()))
+		{
+			gameInstance->GetEventDispatcher()->OnShowPickupPrompt.Broadcast(UGameplayBlueprintFunctionLibrary::MakePickupPromptData(pickupIndicatorData.mPickableObject));
+		}
 		
 		//character->GetAbilitySystemComponentBase()->GiveAbility();
 
@@ -84,6 +92,11 @@ void UAbilityPickupIndicator::EndAbility(const FGameplayAbilitySpecHandle Handle
 	if(IsLocallyControlled())
 	{
 		OnHidePickupIndicator();
+		const AActor* avatarActor = ActorInfo ? ActorInfo->AvatarActor.Get() : nullptr;
+		if (UBattleRoyaleGameInstance* gameInstance = avatarActor ? Cast<UBattleRoyaleGameInstance>(avatarActor->GetGameInstance()) : nullptr)
+		{
+			gameInstance->GetEventDispatcher()->OnHidePickupPrompt.Broadcast();
+		}
 	}
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }
