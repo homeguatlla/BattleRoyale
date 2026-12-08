@@ -61,6 +61,11 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category="Pickup")
 	static TArray<FVector> GetPickupBoxCorners(const FPickupPromptData& data);
 
+	// For each box corner (GetPickupBoxCorners order), which of its 3 edges the camera sees: bit b set
+	// when the edge towards corner (index ^ (1 << b)) is visible. An edge is hidden when both box faces
+	// around it face away from the camera, as in an opaque box.
+	static TArray<uint8> GetPickupBoxVisibleEdges(const FPickupPromptData& data, const FVector& cameraLocation);
+
 	// Name of the key the player presses for the input bound to that character function
 	// (e.g. OnInputActionPickUp), read from the character's input mapping. The fallback when not found.
 	static FText GetInputKeyLabel(const APawn* pawn, const FName& functionName, const FText& fallback);

@@ -154,6 +154,53 @@ bool FPickupScanRulesTest_When_BoxRotated_Then_CornersFollowRotation::RunTest(co
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPickupScanRulesTest_When_CameraInFrontOfFace_Then_BackEdgesHidden,
+	"BattleRoyale.SinglePlayer.Pickup.Rules.When_CameraInFrontOfFace_Then_BackEdgesHidden",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FPickupScanRulesTest_When_CameraInFrontOfFace_Then_BackEdgesHidden::RunTest(const FString& Parameters)
+{
+	FPickupPromptData data;
+	data.Extent = FVector(10.0f, 10.0f, 10.0f);
+
+	// Only the +X face is seen: only its 4 edges (along Y and Z, on the +X corners).
+	const auto visibleEdges = UGameplayBlueprintFunctionLibrary::GetPickupBoxVisibleEdges(data, FVector(100.0f, 0.0f, 0.0f));
+
+	if (!TestEqual(TEXT("Eight corners"), visibleEdges.Num(), 8))
+		return true;
+	for (auto corner = 0; corner < 8; ++corner)
+	{
+		const uint8 expected = corner & 1 ? 0b110 : 0;
+		TestEqual(*FString::Printf(TEXT("Corner %d edges"), corner), visibleEdges[corner], expected);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPickupScanRulesTest_When_CameraOnDiagonal_Then_FarCornerHidden,
+	"BattleRoyale.SinglePlayer.Pickup.Rules.When_CameraOnDiagonal_Then_FarCornerHidden",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FPickupScanRulesTest_When_CameraOnDiagonal_Then_FarCornerHidden::RunTest(const FString& Parameters)
+{
+	FPickupPromptData data;
+	data.Location = FVector(500.0f, 0.0f, 0.0f);
+	data.Extent = FVector(10.0f, 20.0f, 30.0f);
+	// Turned 90 degrees: the box +X face looks to world +Y.
+	data.Rotation = FRotator(0.0f, 90.0f, 0.0f).Quaternion();
+
+	// Camera on the side of the box +X, +Y and +Z faces: corner 0 (-X -Y -Z) is the hidden one.
+	const auto cameraLocation = data.Location + data.Rotation.RotateVector(FVector(100.0f, 100.0f, 100.0f));
+	const auto visibleEdges = UGameplayBlueprintFunctionLibrary::GetPickupBoxVisibleEdges(data, cameraLocation);
+
+	if (!TestEqual(TEXT("Eight corners"), visibleEdges.Num(), 8))
+		return true;
+	TestEqual(TEXT("Far corner: no edges"), visibleEdges[0], static_cast<uint8>(0));
+	TestEqual(TEXT("Near corner: all edges"), visibleEdges[7], static_cast<uint8>(0b111));
+	for (auto corner = 1; corner < 7; ++corner)
+		TestTrue(*FString::Printf(TEXT("Corner %d has edges"), corner), visibleEdges[corner] != 0);
+	return true;
+}
+
 // When to scan
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPickupScanRulesTest_When_NormalAndTarget_Then_ShowScan,

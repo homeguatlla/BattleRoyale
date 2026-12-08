@@ -1,5 +1,6 @@
 #include "VisorPickupScanWidget.h"
 
+#include "VisorBoxMarks.h"
 #include "VisorLayer.h"
 #include "BattleRoyale/core/Utils/GameplayBlueprintFunctionLibrary.h"
 #include "Blueprint/WidgetTree.h"
@@ -13,7 +14,9 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Engine/World.h"
+#include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
+#include "BattleRoyale/core/PickableObjects/IPickupObject.h"
 #include "TimerManager.h"
 
 namespace
@@ -22,9 +25,10 @@ namespace
 	const FString SCAN_IDENTIFYING_TEXT(TEXT("IDENTIFICANDO…"));
 	constexpr float SCAN_TICK_RATE = 1.0f / 30.0f;
 
-	// Brackets frame the object's box; never smaller than this (far objects), in visor units.
+	// The box the card and the distance hang from; never smaller than this (far objects), in visor units.
 	constexpr float SCAN_BRACKETS_MIN_SIZE = 48.0f;
-	constexpr float SCAN_BRACKET_ARM = 16.0f;
+	// Box drawn for an object without meshes, half size in cm.
+	const FVector SCAN_DEFAULT_EXTENT(15.0f);
 	constexpr float SCAN_LINE_WIDTH = 2.0f;
 
 	// Leader line hanging from the top right bracket: diagonal, then horizontal to the card.
@@ -34,7 +38,7 @@ namespace
 	const FVector2D SCAN_LEADER_GROUP_SIZE(340.0f, 90.0f);
 	constexpr float SCAN_CARD_RADIUS = 6.0f;
 
-	// Brackets snap in: they start bigger and close on the object.
+	// Marks snap in: they start bigger and close on the object.
 	constexpr float SCAN_SNAP_SCALE = 1.6f;
 	constexpr float SCAN_SNAP_TIME = 0.18f;
 }
@@ -62,15 +66,31 @@ void UVisorPickupScanWidget::NativeTick(const FGeometry& myGeometry, float delta
 	Super::NativeTick(myGeometry, deltaTime);
 	if (!mHasTarget)
 		return;
+	// Picked up (maybe by us) before the prompt was hidden: nothing to scan anymore.
+	if (IsPickableGone())
+	{
+		OnHidePickupPrompt_Implementation();
+		return;
+	}
+	// The object can move (a dropped weapon rolls): measure it again.
+	if (mIsTrackingPickable)
+	{
+		const auto fresh = UGameplayBlueprintFunctionLibrary::MakePickupPromptData(TScriptInterface<IPickupObject>(mData.Pickable.Get()));
+		mData.Location = fresh.Location;
+		mData.Extent = fresh.Extent;
+		mData.Rotation = fresh.Rotation;
+	}
 
-	// The camera moves: keep the brackets on the object.
+	// The camera moves: keep the marks on the object.
 	UpdateTarget();
 	RefreshVisibility();
-	if (mBrackets)
+	if (mBoxMarks)
 	{
 		const auto snap = FMath::Clamp(mScanTime / SCAN_SNAP_TIME, 0.0f, 1.0f);
 		const auto scale = FMath::Lerp(SCAN_SNAP_SCALE, 1.0f, FMath::InterpEaseOut(0.0f, 1.0f, snap, 2.0f));
-		mBrackets->SetRenderScale(FVector2D(scale, scale));
+		// The marks cover the visor: scale around the object.
+		mBoxMarks->SetRenderTransformPivot(mBracketsBox.GetCenter());
+		mBoxMarks->SetRenderScale(FVector2D(scale, scale));
 	}
 }
 
@@ -92,7 +112,7 @@ void UVisorPickupScanWidget::BuildTree()
 	groupSlot->SetAnchors(FAnchors(0.0f, 0.0f, 1.0f, 1.0f));
 	groupSlot->SetOffsets(FMargin(0.0f));
 
-	BuildBrackets();
+	BuildBoxMarks();
 
 	// Distance under the brackets.
 	mDistanceText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Distance"));
@@ -145,36 +165,13 @@ void UVisorPickupScanWidget::BuildTree()
 	RefreshVisibility();
 }
 
-void UVisorPickupScanWidget::BuildBrackets()
+void UVisorPickupScanWidget::BuildBoxMarks()
 {
-	// Stretched over the object's box by PlaceOnVisor.
-	auto* overlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("Brackets"));
-	overlay->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
-	mBrackets = overlay;
-	mBracketsSlot = mGroupCanvas->AddChildToCanvas(overlay);
-	mBracketsSlot->SetAutoSize(false);
-
-	// Every corner: a horizontal and a vertical arm.
-	const EHorizontalAlignment horizontals[] = { HAlign_Left, HAlign_Right };
-	const EVerticalAlignment verticals[] = { VAlign_Top, VAlign_Bottom };
-	for (const auto horizontal : horizontals)
-	{
-		for (const auto vertical : verticals)
-		{
-			for (const auto isHorizontalArm : { true, false })
-			{
-				auto* armSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
-				armSize->SetWidthOverride(isHorizontalArm ? SCAN_BRACKET_ARM : SCAN_LINE_WIDTH);
-				armSize->SetHeightOverride(isHorizontalArm ? SCAN_LINE_WIDTH : SCAN_BRACKET_ARM);
-				auto* arm = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-				armSize->AddChild(arm);
-				mAccentLines.Add(arm);
-				auto* armSlot = overlay->AddChildToOverlay(armSize);
-				armSlot->SetHorizontalAlignment(horizontal);
-				armSlot->SetVerticalAlignment(vertical);
-			}
-		}
-	}
+	// Covers the visor: the marks are drawn at the projected corners, in visor UV.
+	mBoxMarks = WidgetTree->ConstructWidget<UVisorBoxMarks>(UVisorBoxMarks::StaticClass(), TEXT("BoxMarks"));
+	auto* marksSlot = mGroupCanvas->AddChildToCanvas(mBoxMarks);
+	marksSlot->SetAnchors(FAnchors(0.0f, 0.0f, 1.0f, 1.0f));
+	marksSlot->SetOffsets(FMargin(0.0f));
 }
 
 UBorder* UVisorPickupScanWidget::AddLine(UCanvasPanel* canvas, const FName& name, const FVector2D& position, const FVector2D& size)
@@ -192,6 +189,7 @@ void UVisorPickupScanWidget::OnShowPickupPrompt_Implementation(const FPickupProm
 {
 	mData = data;
 	mHasTarget = true;
+	mIsTrackingPickable = data.Pickable.IsValid();
 	mScanTime = 0.0f;
 	RefreshCardText();
 	UpdateTarget();
@@ -230,10 +228,22 @@ bool UVisorPickupScanWidget::ProjectToVisor(const APlayerController& playerContr
 	return true;
 }
 
+bool UVisorPickupScanWidget::IsScanVisible() const
+{
+	return mIsScanVisible && !IsPickableGone();
+}
+
+bool UVisorPickupScanWidget::IsPickableGone() const
+{
+	if (!mIsTrackingPickable)
+		return false;
+	const auto* pickable = mData.Pickable.Get();
+	return !pickable || pickable->GetAttachParentActor() != nullptr;
+}
+
 bool UVisorPickupScanWidget::AreBoxMarksVisible() const
 {
-	// TODO(TDD)
-	return false;
+	return mAreBoxMarksVisible && mBoxMarkPoints.Num() == 8;
 }
 
 void UVisorPickupScanWidget::UpdateTarget()
@@ -251,26 +261,35 @@ void UVisorPickupScanWidget::UpdateTarget()
 		mDistanceText->SetText(FText::FromString(FString::Printf(TEXT("%d m"), meters)));
 	}
 
-	// The object's box seen from the camera: the visor box around its projected corners. A corner behind
-	// the camera means the object is right in front of the visor: frame the whole visor.
+	// The object's box seen from the camera: its corners on the visor, and the visor box around them.
+	// A corner behind the camera means the object is right in front of the visor: no marks then.
+	auto boxData = mData;
+	if (boxData.Extent.IsNearlyZero())
+		boxData.Extent = SCAN_DEFAULT_EXTENT;
 	mBracketsBox = FBox2D(mBracketsPosition, mBracketsPosition);
-	for (const auto signX : { -1.0, 1.0 })
+	mBoxMarkPoints.Reset();
+	mAreBoxMarksVisible = true;
+	for (const auto& corner : UGameplayBlueprintFunctionLibrary::GetPickupBoxCorners(boxData))
 	{
-		for (const auto signY : { -1.0, 1.0 })
+		FVector2D cornerUV;
+		if (!ProjectToVisor(*playerController, corner, cornerUV))
 		{
-			for (const auto signZ : { -1.0, 1.0 })
-			{
-				const auto corner = mData.Location + mData.Rotation.RotateVector(mData.Extent * FVector(signX, signY, signZ));
-				FVector2D cornerUV;
-				if (!ProjectToVisor(*playerController, corner, cornerUV))
-				{
-					mBracketsBox = FBox2D(FVector2D::ZeroVector, FVector2D(1.0f, 1.0f));
-					PlaceOnVisor();
-					return;
-				}
-				mBracketsBox += cornerUV;
-			}
+			mAreBoxMarksVisible = false;
+			mBoxMarkPoints.Reset();
+			mBracketsBox = FBox2D(mBracketsPosition, mBracketsPosition);
+			break;
 		}
+		mBoxMarkPoints.Add(cornerUV);
+		mBracketsBox += cornerUV;
+	}
+	if (mBoxMarks)
+	{
+		// Strokes of the edges at the back of the box stay hidden, as in an opaque box.
+		const auto visibleEdges = cameraManager
+			? UGameplayBlueprintFunctionLibrary::GetPickupBoxVisibleEdges(boxData, cameraManager->GetCameraLocation())
+			: TArray<uint8>();
+		mBoxMarks->SetPoints(mBoxMarkPoints, visibleEdges);
+		mBoxMarks->SetVisibility(mAreBoxMarksVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
 
 	PlaceOnVisor();
@@ -278,10 +297,7 @@ void UVisorPickupScanWidget::UpdateTarget()
 
 void UVisorPickupScanWidget::PlaceOnVisor()
 {
-	if (!mBracketsSlot)
-		return;
-
-	// Far objects project tiny: keep the brackets readable.
+	// Far objects project tiny: keep the card off the object.
 	const auto visorSize = GetCachedGeometry().GetLocalSize();
 	const auto minSizeUV = visorSize.X > 0.0f && visorSize.Y > 0.0f
 		? FVector2D(SCAN_BRACKETS_MIN_SIZE / visorSize.X, SCAN_BRACKETS_MIN_SIZE / visorSize.Y)
@@ -291,8 +307,6 @@ void UVisorPickupScanWidget::PlaceOnVisor()
 	const auto boxMin = FVector2D::Clamp(centre - halfSize, FVector2D::ZeroVector, FVector2D::UnitVector);
 	const auto boxMax = FVector2D::Clamp(centre + halfSize, FVector2D::ZeroVector, FVector2D::UnitVector);
 
-	mBracketsSlot->SetAnchors(FAnchors(boxMin.X, boxMin.Y, boxMax.X, boxMax.Y));
-	mBracketsSlot->SetOffsets(FMargin(0.0f));
 	if (mDistanceSlot)
 	{
 		mDistanceSlot->SetAnchors(FAnchors(centre.X, boxMax.Y));
@@ -307,7 +321,7 @@ void UVisorPickupScanWidget::PlaceOnVisor()
 
 void UVisorPickupScanWidget::RefreshVisibility()
 {
-	mIsScanVisible = UGameplayBlueprintFunctionLibrary::ShouldShowPickupScan(GetSuitMode(), mHasTarget);
+	mIsScanVisible = UGameplayBlueprintFunctionLibrary::ShouldShowPickupScan(GetSuitMode(), mHasTarget && !IsPickableGone());
 	// Behind the camera or off screen: still scanning, just nothing to draw.
 	const auto isDrawn = mIsScanVisible && mIsTargetOnScreen;
 	if (mGroup)
@@ -360,6 +374,8 @@ void UVisorPickupScanWidget::ApplyModeColours()
 		if (line)
 			line->SetBrushColor(mAccent);
 	}
+	if (mBoxMarks)
+		mBoxMarks->SetColor(mAccent);
 	if (mCard)
 		mCard->SetBrush(visor::MakeRoundedBrush(mPanelFill, visor::WithAlpha(mAccent, 0.8f), 1.5f, SCAN_CARD_RADIUS));
 }

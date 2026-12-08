@@ -14,6 +14,9 @@
 #include "BattleRoyale/core/Character/Components/IInventoryComponent.h"
 #include "BattleRoyale/core/PickableObjects/IPickupObject.h"
 #include "Components/MeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "BattleRoyale/core/PickableObjects/PickableObjectBase.h"
 #include "GameFramework/Actor.h"
 
 
@@ -129,31 +132,58 @@ FPickupPromptData UGameplayBlueprintFunctionLibrary::MakePickupPromptData(const 
 		data.Value = pickableObject->GetValue();
 	}
 
-	const auto* actor = Cast<AActor>(pickable.GetObject());
+	auto* actor = Cast<AActor>(pickable.GetObject());
 	if (!actor)
 		return data;
+	data.Pickable = actor;
 
 	// The visible volume: only the meshes (the pickup collision sphere is much bigger than the object),
-	// measured along the actor's own axes so the box fits the object however it lies.
-	const auto actorFrame = FTransform(actor->GetActorQuat(), actor->GetActorLocation());
+	// measured along the object's own axes so the box fits the object however it lies.
+	auto frame = FTransform(actor->GetActorQuat(), actor->GetActorLocation());
 	FBox meshesBounds(ForceInit);
-	actor->ForEachComponent<UMeshComponent>(false, [&meshesBounds, &actorFrame](const UMeshComponent* mesh)
+
+	// A dropped pickable simulates physics: its skeleton moves, not the actor. Follow the root bone.
+	const auto* pickableBase = Cast<APickableObjectBase>(actor);
+	const auto* skeletalMesh = pickableBase ? pickableBase->GetMesh() : nullptr;
+	const auto* skeletalAsset = skeletalMesh && skeletalMesh->IsVisible() ? skeletalMesh->GetSkeletalMeshAsset() : nullptr;
+	if (skeletalAsset && skeletalAsset->GetRefSkeleton().GetNum() > 0)
 	{
-		if (mesh->IsVisible())
-			meshesBounds += mesh->CalcBounds(mesh->GetComponentTransform().GetRelativeTransform(actorFrame)).GetBox();
+		// Where the component would be if the whole skeleton moved with its root bone.
+		const auto& rootReferencePose = skeletalAsset->GetRefSkeleton().GetRefBonePose()[0];
+		const auto componentPose = rootReferencePose.Inverse() * skeletalMesh->GetBoneTransform(0);
+		frame = FTransform(componentPose.GetRotation(), componentPose.GetLocation());
+		const auto scale = componentPose.GetScale3D();
+		const auto importedBounds = skeletalAsset->GetImportedBounds();
+		meshesBounds += FBox::BuildAABB(importedBounds.Origin * scale, importedBounds.BoxExtent * scale.GetAbs());
+	}
+	else
+	{
+		skeletalMesh = nullptr;
+	}
+
+	actor->ForEachComponent<UMeshComponent>(false, [&meshesBounds, &frame, skeletalMesh](const UMeshComponent* mesh)
+	{
+		if (mesh != skeletalMesh && mesh->IsVisible())
+			meshesBounds += mesh->CalcBounds(mesh->GetComponentTransform().GetRelativeTransform(frame)).GetBox();
 	});
 	if (!meshesBounds.IsValid)
 		return data;
-	data.Location = actorFrame.TransformPosition(meshesBounds.GetCenter());
+	data.Location = frame.TransformPosition(meshesBounds.GetCenter());
 	data.Extent = meshesBounds.GetExtent();
-	data.Rotation = actorFrame.GetRotation();
+	data.Rotation = frame.GetRotation();
 	return data;
 }
 
 TArray<FVector> UGameplayBlueprintFunctionLibrary::GetPickupBoxCorners(const FPickupPromptData& data)
 {
-	// TODO(TDD)
-	return {};
+	TArray<FVector> corners;
+	corners.Reserve(8);
+	for (auto index = 0; index < 8; ++index)
+	{
+		const auto signs = FVector(index & 1 ? 1.0 : -1.0, index & 2 ? 1.0 : -1.0, index & 4 ? 1.0 : -1.0);
+		corners.Add(data.Location + data.Rotation.RotateVector(data.Extent * signs));
+	}
+	return corners;
 }
 
 FText UGameplayBlueprintFunctionLibrary::GetInputKeyLabel(const APawn* pawn, const FName& functionName, const FText& fallback)
@@ -162,6 +192,33 @@ FText UGameplayBlueprintFunctionLibrary::GetInputKeyLabel(const APawn* pawn, con
 	const auto* mappingContext = character ? character->GetDefaultMappingContext() : nullptr;
 	const auto key = mappingContext ? mappingContext->FindKeyBoundTo(functionName) : FKey();
 	return key.IsValid() ? key.GetDisplayName(false) : fallback;
+}
+
+TArray<uint8> UGameplayBlueprintFunctionLibrary::GetPickupBoxVisibleEdges(const FPickupPromptData& data, const FVector& cameraLocation)
+{
+	// Face (axis, side) faces the camera when the camera is beyond that face, in the box's own space.
+	const auto localCamera = data.Rotation.UnrotateVector(cameraLocation - data.Location);
+	const auto isFaceVisible = [&localCamera, &data](int32 axis, bool isPositiveSide)
+	{
+		return isPositiveSide ? localCamera[axis] > data.Extent[axis] : localCamera[axis] < -data.Extent[axis];
+	};
+
+	TArray<uint8> visibleEdges;
+	visibleEdges.Reserve(8);
+	for (auto corner = 0; corner < 8; ++corner)
+	{
+		uint8 mask = 0;
+		for (auto edgeAxis = 0; edgeAxis < 3; ++edgeAxis)
+		{
+			// The edge lies on the two faces of the other axes, on the corner's side.
+			const auto otherAxis1 = (edgeAxis + 1) % 3;
+			const auto otherAxis2 = (edgeAxis + 2) % 3;
+			if (isFaceVisible(otherAxis1, (corner >> otherAxis1) & 1) || isFaceVisible(otherAxis2, (corner >> otherAxis2) & 1))
+				mask |= 1 << edgeAxis;
+		}
+		visibleEdges.Add(mask);
+	}
+	return visibleEdges;
 }
 
 bool UGameplayBlueprintFunctionLibrary::ShouldShowPickupScan(ESuitMode suitMode, bool hasTarget)

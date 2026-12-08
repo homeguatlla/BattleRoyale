@@ -11,14 +11,15 @@ class UBorder;
 class UCanvasPanel;
 class UCanvasPanelSlot;
 class UTextBlock;
+class UVisorBoxMarks;
 class UWidget;
 
 /**
  * Pickup scan of the helmet visor, fed by ACharacterHUD through IPickupHUD: the visor locks the object
- * the local player can pick up (brackets over it), draws a leader line to an ID card that types
+ * the local player can pick up (3D corner marks on its box), draws a leader line to an ID card that types
  * "IDENTIFICANDO..." and then the object name and amount. Only in normal suit mode: in combat the
  * pickup prompt pill is enough. It covers the whole visor and is drawn on it, so it is curved like the
- * rest of the HUD; the brackets are placed with the visor projection so they land on the object.
+ * rest of the HUD; the marks are placed with the visor projection so they land on the object.
  */
 UCLASS()
 class BATTLEROYALE_API UVisorPickupScanWidget : public UVisorModuleWidget, public IPickupHUD
@@ -40,7 +41,8 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Visor|Pickup", meta = (ClampMin = "1"))
 	float TypingSpeed = 30.0f;
 
-	bool IsScanVisible() const { return mIsScanVisible; }
+	// Scanning an object: normal mode, a target, and the object still lying in the world.
+	bool IsScanVisible() const;
 	// Text the card shows right now (typing included), one line per card row.
 	const FString& GetCardText() const { return mCardText; }
 	// Centre of the brackets in visor UV (0..1).
@@ -60,7 +62,7 @@ protected:
 
 private:
 	void BuildTree();
-	void BuildBrackets();
+	void BuildBoxMarks();
 	UBorder* AddLine(UCanvasPanel* canvas, const FName& name, const FVector2D& position, const FVector2D& size);
 	// Projects the object on the visor and moves the scan over it.
 	void UpdateTarget();
@@ -68,6 +70,8 @@ private:
 	bool ProjectToVisor(const APlayerController& playerController, const FVector& location, FVector2D& outVisorUV) const;
 	void PlaceOnVisor();
 	void RefreshVisibility();
+	// The scanned object was picked up (attached to someone) or destroyed.
+	bool IsPickableGone() const;
 	void RefreshCardText();
 	void OnTypingTimer();
 	void StopTyping();
@@ -77,9 +81,7 @@ private:
 	UPROPERTY()
 	UWidget* mGroup = nullptr;
 	UPROPERTY()
-	UWidget* mBrackets = nullptr;
-	UPROPERTY()
-	UCanvasPanelSlot* mBracketsSlot = nullptr;
+	UVisorBoxMarks* mBoxMarks = nullptr;
 	UPROPERTY()
 	UCanvasPanelSlot* mDistanceSlot = nullptr;
 	UPROPERTY()
@@ -103,8 +105,11 @@ private:
 	FBox2D mBracketsBox = FBox2D(FVector2D(0.5f, 0.5f), FVector2D(0.5f, 0.5f));
 	TArray<FVector2D> mBoxMarkPoints;
 	bool mHasTarget = false;
+	// The data came from an object in the world (FPickupPromptData::Pickable): follow it.
+	bool mIsTrackingPickable = false;
 	bool mIsTargetOnScreen = false;
 	bool mIsScanVisible = false;
+	bool mAreBoxMarksVisible = false;
 	// Seconds since the object was locked.
 	float mScanTime = 0.0f;
 	FTimerHandle mTypingTimer;

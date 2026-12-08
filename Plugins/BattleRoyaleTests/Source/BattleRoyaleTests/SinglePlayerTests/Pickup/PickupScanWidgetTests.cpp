@@ -461,6 +461,32 @@ bool FPickupScanWidgetTest_When_CornerBehindCamera_Then_MarksHidden::RunTest(con
 	return true;
 }
 
+// Picked up
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPickupScanWidgetTest_When_PickableAttached_Then_ScanHides,
+	"BattleRoyale.SinglePlayer.Pickup.Scan.When_PickableAttached_Then_ScanHides",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FPickupScanWidgetTest_When_PickableAttached_Then_ScanHides::RunTest(const FString& Parameters)
+{
+	PICKUP_SCAN_TEST_SETUP();
+	auto* pickable = PickupScanTestSpawnCube(*character->GetWorld(), data.Location, FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("Pickable with a cube spawned"), pickable))
+		return false;
+	const auto pickableData = UGameplayBlueprintFunctionLibrary::MakePickupPromptData(TScriptInterface<IPickupObject>(pickable));
+	IPickupHUD::Execute_OnShowPickupPrompt(module, pickableData);
+	const auto isVisibleOnTheFloor = module->IsScanVisible();
+
+	// Picked up: the weapon goes to the character's hand before the prompt is hidden.
+	pickable->AttachToActor(character, FAttachmentTransformRules::KeepWorldTransform);
+	const auto isVisibleInTheHand = module->IsScanVisible();
+	pickable->Destroy();
+
+	TestTrue(TEXT("Scanned on the floor"), isVisibleOnTheFloor);
+	TestFalse(TEXT("Not scanned once picked up"), isVisibleInTheHand);
+	return true;
+}
+
 #undef PICKUP_SCAN_TEST_SETUP
 
 #endif

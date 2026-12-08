@@ -26,6 +26,11 @@ struct FPickupPromptData
 	UPROPERTY(BlueprintReadOnly, Category = "Pickup")
 	FQuat Rotation = FQuat::Identity;
 
+	// The object in the world, to follow it while it moves and to notice when it is picked up. Null in
+	// data not made from an object.
+	UPROPERTY(BlueprintReadOnly, Category = "Pickup")
+	TWeakObjectPtr<AActor> Pickable;
+
 	// Ammo, units... depends on the object.
 	UPROPERTY(BlueprintReadOnly, Category = "Pickup")
 	int32 Value = 0;
