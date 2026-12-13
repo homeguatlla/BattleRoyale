@@ -18,7 +18,9 @@ public class BattleRoyaleTests : ModuleRules
                     "GameplayTags",
                     "GameplayAbilities",
                     //HUD widgets
-                    "UMG"
+                    "UMG",
+                    //Mouse keys (EKeys) in the inventory HUD tests
+                    "InputCore"
                 });
     }
 }

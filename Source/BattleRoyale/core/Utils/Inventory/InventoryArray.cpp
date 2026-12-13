@@ -7,6 +7,10 @@
 #include "Engine/ActorChannel.h"
 #include "Net/UnrealNetwork.h"
 
+// In a unity build an earlier file can leak the Windows GetObject macro (OnlineSubsystemSteam headers),
+// which renames TScriptInterface::GetObject below.
+#undef GetObject
+
 TScriptInterface<IIInventoryItemInstance> UInventoryArray::AddItemOfClass(TSubclassOf<UInventoryItemStaticData> itemClass, int value, int value2)
 {
 	//auto& item = mItems.AddDefaulted_GetRef();

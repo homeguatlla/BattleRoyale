@@ -100,7 +100,7 @@ private:
 	template<class THUDClass, typename... TArgs>
 	THUDClass* CreateHUD(TArray<TSubclassOf<UUserWidget>> widgetClasses, TArgs&&... extraArgs);
 	template<class THUDClass>
-	THUDClass* CreateHUD(int param, TArray<TSubclassOf<UUserWidget>> widgetClasses);
+	THUDClass* CreateHUD(int param, TArray<TSubclassOf<UUserWidget>> widgetClasses, UVisorLayer* visorLayer = nullptr);
 	
 	UPROPERTY()
 	ACharacterHUD* mCharacterHUD = nullptr;
@@ -139,7 +139,7 @@ THUDClass* ABattleRoyaleHUD::CreateHUD(TArray<TSubclassOf<UUserWidget>> widgetCl
 }
 
 template<class THUDClass>
-THUDClass* ABattleRoyaleHUD::CreateHUD(int param, TArray<TSubclassOf<UUserWidget>> widgetClasses)
+THUDClass* ABattleRoyaleHUD::CreateHUD(int param, TArray<TSubclassOf<UUserWidget>> widgetClasses, UVisorLayer* visorLayer)
 {
 	FActorSpawnParameters spawnInfo;
 	spawnInfo.Owner = this;
@@ -150,6 +150,6 @@ THUDClass* ABattleRoyaleHUD::CreateHUD(int param, TArray<TSubclassOf<UUserWidget
 		FVector::ZeroVector,
 		FRotator::ZeroRotator,
 		spawnInfo);
-	instance->Initialize(param, 0, GetOwningPlayerController(), widgetClasses);
+	instance->Initialize(param, 0, GetOwningPlayerController(), widgetClasses, visorLayer);
 	return instance;
 }

@@ -9,6 +9,7 @@
 
 class APickableObjectBase;
 class UGameplayEffect;
+class UTexture2D;
 
 UCLASS(Blueprintable, BlueprintType)
 class BATTLEROYALE_API UInventoryItemStaticData : public UObject
@@ -24,6 +25,8 @@ public:
 	TSubclassOf<APickableObjectBase> GetPickupObjectClass() const { return mPickupObjectClass;}
 	UFUNCTION(BlueprintCallable)
 	TSubclassOf<UUserWidget> GetItemWidgetClass() const { return mWidget; }
+	UFUNCTION(BlueprintCallable)
+	UTexture2D* GetIcon() const { return mIcon; }
 	UFUNCTION(BlueprintCallable)
 	int GetValue() const { return mValue; }
 	UFUNCTION(Blueprintable)
@@ -44,6 +47,10 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, meta=(DisplayName="UI Widget (Visual)"))
 	TSubclassOf<UUserWidget> mWidget = nullptr;
+
+	// Drawn in the visor inventory slot, tinted with the visor colour (a light silhouette works best).
+	UPROPERTY(EditDefaultsOnly, meta=(DisplayName="Icon (Visor)"))
+	TObjectPtr<UTexture2D> mIcon = nullptr;
 	
 	UPROPERTY(EditDefaultsOnly, meta=(DisplayName="Can be equipped"))
 	bool mCanBeEquipped = false;

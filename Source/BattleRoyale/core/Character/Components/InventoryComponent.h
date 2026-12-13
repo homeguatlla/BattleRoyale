@@ -87,6 +87,9 @@ private:
 	bool EquipObject(TScriptInterface<IPickupObject> pickableObject);
 	TScriptInterface<IIInventoryItemInstance> GetAmmoItemOfType(EAmmoType ammoType) const;
 	void NotifyEquippedObject(TScriptInterface<IPickupObject> pickableObject) const;
+	// Tells the HUD the stowed items changed (picked up, dropped, equipped, ammo used). Locally controlled
+	// owner only. TODO: a remote client also needs it when the bag replicates (no OnRep for the items yet).
+	void NotifyInventoryChanged() const;
 	void NotifyIfPickedUpObjectIsAmmo(TScriptInterface<IPickupObject> pickableObject) const;
 	bool IsAWeapon(TScriptInterface<IPickupObject> pickableObject) const;
 	

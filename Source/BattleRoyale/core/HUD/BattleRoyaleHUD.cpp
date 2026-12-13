@@ -57,7 +57,7 @@ void ABattleRoyaleHUD::BeginPlay()
 	mCharacterHUD = CreateHUD<ACharacterHUD>(CharacterHUDWidgetClasses, mVisorLayer);
 	mAnnouncementsHUD = CreateHUD<AAnnouncementsHUD>(AnnouncementsHUDWidgetClasses, mVisorLayer);
 	mMenuHUD = CreateHUD<AMenuHUD>(MenuHUDWidgetClasses);
-	mInventoryHUD = CreateHUD<AInventoryHUD>(MaxInventoryItems, InventoryHUDWidgetClasses);
+	mInventoryHUD = CreateHUD<AInventoryHUD>(MaxInventoryItems, InventoryHUDWidgetClasses, mVisorLayer);
 	mNetworkHUD = CreateHUD<ANetworkHUD>(NetworkHUDWidgetClasses, mVisorLayer);
 	mMatchStateHUD = CreateHUD<AMatchStateHUD>(MatchStateHUDWidgetClasses, mVisorLayer);
 

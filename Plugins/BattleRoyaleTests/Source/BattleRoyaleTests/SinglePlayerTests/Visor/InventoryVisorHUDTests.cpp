@@ -1,0 +1,267 @@
+#include "CoreMinimal.h"
+#include "BattleRoyale/core/HUD/InventoryView.h"
+#include "BattleRoyale/core/HUD/Visor/VisorInventoryWidget.h"
+#include "Blueprint/UserWidget.h"
+#include "Engine/Texture2D.h"
+
+#if WITH_EDITOR
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "BattleRoyaleTests/SinglePlayerTests/Suit/SuitTestUtils.h"
+
+// Level 3: the inventory visor module shows the stowed items and turns the mouse into equip and drop requests.
+
+namespace
+{
+	// Slots: weapons first, then items.
+	constexpr int32 INVENTORY_HUD_TEST_LAUNCHER_SLOT = 0;
+	constexpr int32 INVENTORY_HUD_TEST_EMPTY_WEAPON_SLOT = 1;
+	constexpr int32 INVENTORY_HUD_TEST_AMMO_SLOT = 2;
+	constexpr int32 INVENTORY_HUD_TEST_HEAL_SLOT = 3;
+	constexpr int32 INVENTORY_HUD_TEST_EMPTY_ITEM_SLOT = 4;
+	constexpr int32 INVENTORY_HUD_TEST_NUM_SLOTS = 7;
+
+	constexpr int32 INVENTORY_HUD_TEST_LAUNCHER_ID = 10;
+	constexpr int32 INVENTORY_HUD_TEST_AMMO_ID = 20;
+	constexpr int32 INVENTORY_HUD_TEST_HEAL_ID = 21;
+
+	// The drop needs the right button held 1 s.
+	constexpr float INVENTORY_HUD_TEST_EARLY_WAIT = 0.4f;
+	constexpr float INVENTORY_HUD_TEST_LATE_WAIT = 0.9f;
+
+	FInventorySlotView InventoryHUDTestSlot(int32 id, const FName& name, int32 value, bool isAuto, bool isEquippable)
+	{
+		FInventorySlotView slot;
+		slot.Id = id;
+		slot.Name = name;
+		slot.Value = value;
+		slot.IsAuto = isAuto;
+		slot.IsEquippable = isEquippable;
+		return slot;
+	}
+
+	// Grenade launcher stowed, light ammo and one heal cell.
+	FInventoryView InventoryHUDTestMakeView()
+	{
+		FInventoryView view;
+		view.WeaponSlots = { InventoryHUDTestSlot(INVENTORY_HUD_TEST_LAUNCHER_ID, TEXT("GrenadeLauncher"), 5, false, false), FInventorySlotView() };
+		view.ItemSlots = {
+			InventoryHUDTestSlot(INVENTORY_HUD_TEST_AMMO_ID, TEXT("LightAmmo"), 60, true, false),
+			InventoryHUDTestSlot(INVENTORY_HUD_TEST_HEAL_ID, TEXT("EnergyCell"), 1, false, true),
+			FInventorySlotView(), FInventorySlotView(), FInventorySlotView(),
+		};
+		return view;
+	}
+
+	UVisorInventoryWidget* InventoryHUDTestCreateModule(const ACharacterBase* character)
+	{
+		auto* playerController = Cast<APlayerController>(character->GetController());
+		auto* module = playerController ? CreateWidget<UVisorInventoryWidget>(playerController, UVisorInventoryWidget::StaticClass()) : nullptr;
+		// Builds the widget tree, as when the visor draws it.
+		if (module)
+			module->TakeWidget();
+		return module;
+	}
+
+	// Puts the pointer on the centre of the slot, checking the slot has a size.
+	bool InventoryHUDTestPointAtSlot(FAutomationTestBase& test, UVisorInventoryWidget* module, int32 slotIndex)
+	{
+		const auto rect = module->GetSlotVisorRect(slotIndex);
+		if (!test.TestTrue(*FString::Printf(TEXT("Slot %d has a size"), slotIndex), rect.bIsValid && rect.GetArea() > 0.0))
+			return false;
+		module->SetPointerVisorPoint(rect.GetCenter());
+		return true;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryVisorHUDTest_When_InventoryShown_Then_SlotsShowBagContents,
+	"BattleRoyale.SinglePlayer.Visor.Inventory.HUD.When_InventoryShown_Then_SlotsShowBagContents",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FInventoryVisorHUDTest_When_InventoryShown_Then_SlotsShowBagContents::RunTest(const FString& Parameters)
+{
+	SUIT_TEST_GET_CHARACTER(character);
+	auto* module = InventoryHUDTestCreateModule(character);
+	if (!TestNotNull(TEXT("Module created"), module))
+		return false;
+
+	module->ShowInventory(InventoryHUDTestMakeView());
+
+	TestTrue(TEXT("Shown"), module->IsInventoryShown());
+	TestEqual(TEXT("Slots"), module->GetNumSlots(), INVENTORY_HUD_TEST_NUM_SLOTS);
+	TestEqual(TEXT("Launcher name"), module->GetSlotNameText(INVENTORY_HUD_TEST_LAUNCHER_SLOT).ToString(), FString(TEXT("GrenadeLauncher")));
+	TestEqual(TEXT("Launcher value"), module->GetSlotValueText(INVENTORY_HUD_TEST_LAUNCHER_SLOT).ToString(), FString(TEXT("5")));
+	TestEqual(TEXT("Ammo value"), module->GetSlotValueText(INVENTORY_HUD_TEST_AMMO_SLOT).ToString(), FString(TEXT("60")));
+	TestEqual(TEXT("Heal cell name"), module->GetSlotNameText(INVENTORY_HUD_TEST_HEAL_SLOT).ToString(), FString(TEXT("EnergyCell")));
+	TestTrue(TEXT("Empty weapon slot shows nothing"), module->GetSlotNameText(INVENTORY_HUD_TEST_EMPTY_WEAPON_SLOT).IsEmpty());
+	TestTrue(TEXT("Empty item slot shows nothing"), module->GetSlotValueText(INVENTORY_HUD_TEST_EMPTY_ITEM_SLOT).IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryVisorHUDTest_When_SlotHasIcon_Then_IconShown,
+	"BattleRoyale.SinglePlayer.Visor.Inventory.HUD.When_SlotHasIcon_Then_IconShown",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FInventoryVisorHUDTest_When_SlotHasIcon_Then_IconShown::RunTest(const FString& Parameters)
+{
+	SUIT_TEST_GET_CHARACTER(character);
+	auto* module = InventoryHUDTestCreateModule(character);
+	if (!TestNotNull(TEXT("Module created"), module))
+		return false;
+
+	auto* icon = NewObject<UTexture2D>();
+	auto view = InventoryHUDTestMakeView();
+	view.ItemSlots[1].Icon = icon;
+	module->ShowInventory(view);
+
+	TestTrue(TEXT("Heal cell draws its icon"), module->GetSlotIcon(INVENTORY_HUD_TEST_HEAL_SLOT) == icon);
+	TestNull(TEXT("Ammo without icon draws none"), module->GetSlotIcon(INVENTORY_HUD_TEST_AMMO_SLOT));
+	TestNull(TEXT("Empty slot draws none"), module->GetSlotIcon(INVENTORY_HUD_TEST_EMPTY_ITEM_SLOT));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryVisorHUDTest_When_HoverSlot_Then_DetailCardShowsItemAndActions,
+	"BattleRoyale.SinglePlayer.Visor.Inventory.HUD.When_HoverSlot_Then_DetailCardShowsItemAndActions",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FInventoryVisorHUDTest_When_HoverSlot_Then_DetailCardShowsItemAndActions::RunTest(const FString& Parameters)
+{
+	SUIT_TEST_GET_CHARACTER(character);
+	auto* module = InventoryHUDTestCreateModule(character);
+	if (!TestNotNull(TEXT("Module created"), module))
+		return false;
+	module->ShowInventory(InventoryHUDTestMakeView());
+
+	// Heal cell: equip and drop.
+	if (!InventoryHUDTestPointAtSlot(*this, module, INVENTORY_HUD_TEST_HEAL_SLOT))
+		return false;
+	TestEqual(TEXT("Hovered heal cell"), module->GetHoveredSlot(), INVENTORY_HUD_TEST_HEAL_SLOT);
+	TestTrue(TEXT("Detail shown"), module->IsDetailVisible());
+	TestEqual(TEXT("Detail name"), module->GetDetailNameText().ToString(), FString(TEXT("EnergyCell")));
+	TestTrue(TEXT("Heal cell can be equipped"), module->GetDetailActionsText().ToString().Contains(TEXT("Equipar")));
+	TestTrue(TEXT("Heal cell can be dropped"), module->GetDetailActionsText().ToString().Contains(TEXT("Soltar")));
+
+	// Ammo: only drop.
+	if (!InventoryHUDTestPointAtSlot(*this, module, INVENTORY_HUD_TEST_AMMO_SLOT))
+		return false;
+	TestEqual(TEXT("Hovered ammo"), module->GetHoveredSlot(), INVENTORY_HUD_TEST_AMMO_SLOT);
+	TestFalse(TEXT("Ammo is not equipped"), module->GetDetailActionsText().ToString().Contains(TEXT("Equipar")));
+	TestTrue(TEXT("Ammo can be dropped"), module->GetDetailActionsText().ToString().Contains(TEXT("Soltar")));
+
+	// Empty slot: no card.
+	if (!InventoryHUDTestPointAtSlot(*this, module, INVENTORY_HUD_TEST_EMPTY_ITEM_SLOT))
+		return false;
+	TestFalse(TEXT("No detail on an empty slot"), module->IsDetailVisible());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryVisorHUDTest_When_LeftClickHealCell_Then_EquipRequested,
+	"BattleRoyale.SinglePlayer.Visor.Inventory.HUD.When_LeftClickHealCell_Then_EquipRequested",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FInventoryVisorHUDTest_When_LeftClickHealCell_Then_EquipRequested::RunTest(const FString& Parameters)
+{
+	SUIT_TEST_GET_CHARACTER(character);
+	auto* module = InventoryHUDTestCreateModule(character);
+	if (!TestNotNull(TEXT("Module created"), module))
+		return false;
+	module->ShowInventory(InventoryHUDTestMakeView());
+
+	TArray<int32> equipped;
+	TArray<int32> dropped;
+	module->OnEquipRequested.AddLambda([&equipped](int32 itemId) { equipped.Add(itemId); });
+	module->OnDropRequested.AddLambda([&dropped](int32 itemId) { dropped.Add(itemId); });
+
+	if (!InventoryHUDTestPointAtSlot(*this, module, INVENTORY_HUD_TEST_HEAL_SLOT))
+		return false;
+	module->PressPointer(EKeys::LeftMouseButton);
+	module->ReleasePointer(EKeys::LeftMouseButton);
+
+	if (TestEqual(TEXT("One equip request"), equipped.Num(), 1))
+		TestEqual(TEXT("Heal cell requested"), equipped[0], INVENTORY_HUD_TEST_HEAL_ID);
+
+	// Ammo cannot be equipped.
+	if (!InventoryHUDTestPointAtSlot(*this, module, INVENTORY_HUD_TEST_AMMO_SLOT))
+		return false;
+	module->PressPointer(EKeys::LeftMouseButton);
+	module->ReleasePointer(EKeys::LeftMouseButton);
+
+	TestEqual(TEXT("Still one equip request"), equipped.Num(), 1);
+	TestEqual(TEXT("Left click never drops"), dropped.Num(), 0);
+
+	module->OnEquipRequested.Clear();
+	module->OnDropRequested.Clear();
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryVisorHUDTest_When_HoldRightClickOneSecond_Then_DropRequestedForThatItem,
+	"BattleRoyale.SinglePlayer.Visor.Inventory.HUD.When_HoldRightClickOneSecond_Then_DropRequestedForThatItem",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FInventoryVisorHUDTest_When_HoldRightClickOneSecond_Then_DropRequestedForThatItem::RunTest(const FString& Parameters)
+{
+	SUIT_TEST_GET_CHARACTER(character);
+	auto* module = InventoryHUDTestCreateModule(character);
+	if (!TestNotNull(TEXT("Module created"), module))
+		return false;
+	module->ShowInventory(InventoryHUDTestMakeView());
+
+	auto dropped = MakeShared<TArray<int32>>();
+	module->OnDropRequested.AddLambda([dropped](int32 itemId) { dropped->Add(itemId); });
+
+	if (!InventoryHUDTestPointAtSlot(*this, module, INVENTORY_HUD_TEST_AMMO_SLOT))
+		return false;
+	module->PressPointer(EKeys::RightMouseButton);
+	TestEqual(TEXT("No drop on press"), dropped->Num(), 0);
+
+	auto weakModule = MakeWeakObjectPtr(module);
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(INVENTORY_HUD_TEST_EARLY_WAIT));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, weakModule, dropped]()
+	{
+		if (!TestTrue(TEXT("Module still valid"), weakModule.IsValid()))
+			return true;
+		TestEqual(TEXT("No drop before 1 s"), dropped->Num(), 0);
+		TestTrue(TEXT("Drop ring filling"), weakModule->GetDropProgress() > 0.0f);
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(INVENTORY_HUD_TEST_LATE_WAIT));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, weakModule, dropped]()
+	{
+		if (TestEqual(TEXT("One drop after 1 s"), dropped->Num(), 1))
+			TestEqual(TEXT("The hovered item is dropped"), (*dropped)[0], INVENTORY_HUD_TEST_AMMO_ID);
+		if (weakModule.IsValid())
+		{
+			weakModule->ReleasePointer(EKeys::RightMouseButton);
+			weakModule->OnDropRequested.Clear();
+		}
+		return true;
+	}));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryVisorHUDTest_When_InventoryHidden_Then_ModuleCollapsed,
+	"BattleRoyale.SinglePlayer.Visor.Inventory.HUD.When_InventoryHidden_Then_ModuleCollapsed",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FInventoryVisorHUDTest_When_InventoryHidden_Then_ModuleCollapsed::RunTest(const FString& Parameters)
+{
+	SUIT_TEST_GET_CHARACTER(character);
+	auto* module = InventoryHUDTestCreateModule(character);
+	if (!TestNotNull(TEXT("Module created"), module))
+		return false;
+
+	TestTrue(TEXT("Collapsed until opened"), module->GetVisibility() == ESlateVisibility::Collapsed);
+
+	module->ShowInventory(InventoryHUDTestMakeView());
+	TestTrue(TEXT("Visible when opened"), module->GetVisibility() != ESlateVisibility::Collapsed);
+
+	module->HideInventory();
+	TestFalse(TEXT("Not shown"), module->IsInventoryShown());
+	TestTrue(TEXT("Collapsed when closed"), module->GetVisibility() == ESlateVisibility::Collapsed);
+	return true;
+}
+
+#endif
+#endif

@@ -78,6 +78,7 @@ void UInventoryComponent::DropItem(int id)
 		}
 		
 		mInventoryBag->RemoveItem(item);
+		NotifyInventoryChanged();
 		pickableObject->FinishSpawning(FTransform());
 	}
 }
@@ -240,6 +241,7 @@ bool UInventoryComponent::PickupObjectServer(TScriptInterface<IPickupObject> pic
 	}
 	
 	mInventoryBag->AddItem(pickableObject->GetInventoryItemStaticData(), pickableObject->GetValue(), value2);
+	NotifyInventoryChanged();
 
 	//To make the notify we need first add the item into the inventory.
 	NotifyIfPickedUpObjectIsAmmo(pickableObject);
@@ -302,6 +304,7 @@ bool UInventoryComponent::UnEquipItem()
 	}
 	
 	mInventoryBag->AddItem(pickableObject->GetInventoryItemStaticData(), pickableObject->GetValue(), value2);
+	NotifyInventoryChanged();
 	
 	//TODO esto se podría meter en un método UnEquipObject
 	pickableObject->DetachFromComponent(FDetachmentTransformRules(EDetachmentRule::KeepWorld, true));
@@ -378,6 +381,7 @@ bool UInventoryComponent::EquipItem(UInventoryItemInstance* item)
 		
 		pickableObject->SetValue(item->GetValue1());
 		mInventoryBag->RemoveItem(item);
+		NotifyInventoryChanged();
 		pickableObject->FinishSpawning(FTransform());
 		return true;
 	}
@@ -569,7 +573,9 @@ int UInventoryComponent::RemoveEnoughAmmo(EAmmoType ammoType, int ammoNeeded)
 			inventoryItemInstance = GetAmmoItemOfType(ammoType);
 		}
 	}
-	
+
+	if (ammoRemoved > 0)
+		NotifyInventoryChanged();
 	return ammoRemoved;
 }
 
@@ -684,3 +690,13 @@ void UInventoryComponent::OnInventoryKeyPressed()
 {
 	ShowHideInventory();
 }*/
+
+void UInventoryComponent::NotifyInventoryChanged() const
+{
+	// Only the player looking at this inventory repaints it.
+	const auto* pawn = Cast<APawn>(GetOwner());
+	if (!pawn || !pawn->IsLocallyControlled() || !mInventoryBag)
+		return;
+	if (auto* gameInstance = Cast<UBattleRoyaleGameInstance>(GetOwner()->GetGameInstance()))
+		gameInstance->GetEventDispatcher()->OnRefreshInventory.Broadcast(mInventoryBag);
+}

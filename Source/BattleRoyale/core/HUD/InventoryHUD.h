@@ -8,6 +8,8 @@
 #include "InventoryHUD.generated.h"
 
 class UInventoryBagVisual;
+class UVisorInventoryWidget;
+class UVisorLayer;
 class IPickupObject;
 struct FInventoryArray;
 /**
@@ -19,7 +21,8 @@ class BATTLEROYALE_API AInventoryHUD : public AActor
 	GENERATED_BODY()
 
 public:	
-	void Initialize(int maxInventoryItems, int hudIndex, APlayerController* playerController, TArray<TSubclassOf<UUserWidget>> widgetClasses);
+	// A UVisorInventoryWidget class goes to the visor; any other class is the legacy inventory widget.
+	void Initialize(int maxInventoryItems, int hudIndex, APlayerController* playerController, TArray<TSubclassOf<UUserWidget>> widgetClasses, UVisorLayer* visorLayer = nullptr);
 
 private:
 	void BindToDelegate();
@@ -32,10 +35,22 @@ private:
 
 	UFUNCTION()
 	void OnRefreshInventory(const TScriptInterface<IIInventoryBag> inventoryBag);
+
+	void ShowOnVisor(const TScriptInterface<IIInventoryBag>& inventoryBag) const;
+	// The visor module reads the mouse: cursor shown while the inventory is open.
+	void SetMouseForInventory(bool isInventoryOpen) const;
+	void OnVisorDropRequested(int32 itemId) const;
+	void OnVisorEquipRequested(int32 itemId) const;
 public:
 	UPROPERTY()
 	UUserWidget* mHUDWidget;
 
 	UPROPERTY()
 	UInventoryBagVisual* inventoryBagVisual;
+
+private:
+	UPROPERTY()
+	TObjectPtr<UVisorInventoryWidget> mVisorInventory;
+	UPROPERTY()
+	TObjectPtr<APlayerController> mPlayerController;
 };

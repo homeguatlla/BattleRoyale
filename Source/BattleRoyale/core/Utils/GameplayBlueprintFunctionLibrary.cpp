@@ -18,6 +18,13 @@
 #include "Engine/SkeletalMesh.h"
 #include "BattleRoyale/core/PickableObjects/PickableObjectBase.h"
 #include "GameFramework/Actor.h"
+#include "BattleRoyale/core/HUD/Visor/VisorProjection.h"
+#include "BattleRoyale/core/PickableObjects/Ammo/Ammo.h"
+#include "BattleRoyale/core/PickableObjects/Weapons/IWeapon.h"
+#include "BattleRoyale/core/Utils/Inventory/IInventoryBag.h"
+#include "BattleRoyale/core/Utils/Inventory/InventoryArrayItem.h"
+#include "BattleRoyale/core/Utils/Inventory/InventoryItemInstance.h"
+#include "BattleRoyale/core/Utils/Inventory/InventoryItemStaticData.h"
 
 
 UMaterialInstanceDynamic* UGameplayBlueprintFunctionLibrary::CreateAndAssignMaterialInstanceDynamicToMeshFromActor(AActor* actor)
@@ -239,4 +246,69 @@ float UGameplayBlueprintFunctionLibrary::GetVisorModuleOpacity(ESuitMode suitMod
 	default:
 		return 1.0f;
 	}
+}
+
+FInventoryView UGameplayBlueprintFunctionLibrary::MakeInventoryView(const TArray<FInventoryItemFacts>& items, int32 numWeaponSlots, int32 numItemSlots)
+{
+	FInventoryView view;
+	view.WeaponSlots.SetNum(FMath::Max(numWeaponSlots, 0));
+	view.ItemSlots.SetNum(FMath::Max(numItemSlots, 0));
+
+	int32 numWeapons = 0;
+	int32 numItems = 0;
+	for (const auto& item : items)
+	{
+		auto& slots = item.IsWeapon ? view.WeaponSlots : view.ItemSlots;
+		auto& numUsed = item.IsWeapon ? numWeapons : numItems;
+		if (!slots.IsValidIndex(numUsed))
+			continue;
+
+		auto& slot = slots[numUsed++];
+		slot.Id = item.Id;
+		slot.Name = item.Name;
+		slot.Value = item.Value;
+		slot.IsAuto = item.IsAmmo;
+		slot.Icon = item.Icon;
+		// Weapons are swapped with the mouse wheel; ammo is used on its own.
+		slot.IsEquippable = item.CanBeEquipped && !item.IsWeapon && !item.IsAmmo;
+	}
+	return view;
+}
+
+TArray<FInventoryItemFacts> UGameplayBlueprintFunctionLibrary::MakeInventoryItemFacts(const TScriptInterface<IIInventoryBag>& bag)
+{
+	TArray<FInventoryItemFacts> facts;
+	if (!bag)
+		return facts;
+
+	bag->PerformActionForEachItem([&facts](UInventoryArrayItem* inventoryItem) -> bool
+	{
+		// The array can arrive before its items are replicated.
+		const auto* itemInstance = inventoryItem ? inventoryItem->mInventoryItem : nullptr;
+		const auto* staticData = itemInstance ? itemInstance->GetStaticData() : nullptr;
+		if (!staticData)
+			return false;
+
+		FInventoryItemFacts item;
+		item.Id = inventoryItem->GetID();
+		item.Name = staticData->GetItemName();
+		item.Value = itemInstance->GetValue1();
+		item.CanBeEquipped = staticData->CanBeEquipped();
+		item.Icon = staticData->GetIcon();
+		if (const auto* pickable = staticData->GetPickableObject())
+		{
+			item.IsWeapon = pickable->Implements<UWeapon>();
+			item.IsAmmo = pickable->IsA<AAmmo>();
+		}
+		facts.Add(item);
+		return false;
+	});
+	return facts;
+}
+
+int32 UGameplayBlueprintFunctionLibrary::FindInventorySlotAtScreen(const FVisorProjection& projection, const TArray<FBox2D>& slotVisorRects, const FVector2D& screenUV)
+{
+	// What the player sees under the cursor is what is drawn at this point of the flat visor.
+	const auto visorUV = projection.ScreenToVisor(screenUV);
+	return slotVisorRects.IndexOfByPredicate([&visorUV](const FBox2D& rect) { return rect.bIsValid && rect.IsInside(visorUV); });
 }

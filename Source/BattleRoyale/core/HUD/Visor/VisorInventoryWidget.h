@@ -1,0 +1,140 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "VisorModuleWidget.h"
+#include "BattleRoyale/core/HUD/HoldToConfirm.h"
+#include "BattleRoyale/core/HUD/InventoryView.h"
+#include "VisorInventoryWidget.generated.h"
+
+class UBorder;
+class UImage;
+class UOverlay;
+class UVisorDissolve;
+class UCanvasPanel;
+class UTextBlock;
+
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnInventorySlotRequest, int32 /*itemId*/);
+
+// Visor module: the stowed inventory (2 weapons + 5 items). The mouse is found on the curved visor
+// through the inverse projection; left click equips a heal cell, holding right click drops an item.
+// Slots are indexed weapons first, then items. It only asks (OnEquipRequested / OnDropRequested):
+// the inventory HUD turns the requests into gameplay.
+UCLASS()
+class BATTLEROYALE_API UVisorInventoryWidget : public UVisorModuleWidget
+{
+	GENERATED_BODY()
+
+public:
+	UVisorInventoryWidget(const FObjectInitializer& objectInitializer);
+
+	static constexpr int32 NUM_WEAPON_SLOTS = 2;
+	static constexpr int32 NUM_ITEM_SLOTS = 5;
+
+	void ShowInventory(const FInventoryView& view);
+	void HideInventory();
+	bool IsInventoryShown() const { return mIsShown; }
+
+	int32 GetNumSlots() const { return mSlots.Num(); }
+	FText GetSlotNameText(int32 slotIndex) const;
+	FText GetSlotValueText(int32 slotIndex) const;
+	// The icon the slot draws, null when it draws none.
+	UTexture2D* GetSlotIcon(int32 slotIndex) const;
+	// Where the slot is drawn on the flat visor, in visor UV (0..1).
+	FBox2D GetSlotVisorRect(int32 slotIndex) const;
+
+	// Pointer already in visor UV (the mouse is converted with the projection while shown).
+	void SetPointerVisorPoint(const FVector2D& visorUV);
+	void PressPointer(const FKey& button);
+	void ReleasePointer(const FKey& button);
+	int32 GetHoveredSlot() const { return mHoveredSlot; }
+	float GetDropProgress() const { return mDropHold.GetProgress(); }
+
+	bool IsDetailVisible() const;
+	FText GetDetailNameText() const;
+	FText GetDetailActionsText() const;
+
+	FOnInventorySlotRequest OnEquipRequested;
+	FOnInventorySlotRequest OnDropRequested;
+
+protected:
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+	virtual void NativeDestruct() override;
+	virtual void ApplyModeColours() override;
+
+private:
+	void BuildTree();
+	void AddSlot(UCanvasPanel* canvas, const FBox2D& visorRect, bool isWeapon);
+	// Bordered panel with the visor glow placed on the visor rect; returns its holder.
+	UWidget* AddPanel(UCanvasPanel* canvas, const FBox2D& visorRect, UBorder*& outPanel, UBorder*& outGlow);
+	UTextBlock* AddText(const TCHAR* fontFace, float size, const FLinearColor& colour);
+	static void PlaceInVisorRect(UWidget* widget, UCanvasPanel* canvas, const FBox2D& visorRect);
+
+	const FInventorySlotView* GetSlotView(int32 slotIndex) const;
+	void SetHoveredSlot(int32 slotIndex);
+	void CancelDrop();
+	void Refresh();
+	void RefreshDissolve();
+	// Follows the hold while right click is down; rewinds fast when released early.
+	void UpdateDissolve(float deltaTime);
+
+	void OnInputTimer();
+	void PollMouse();
+
+	// Slot views, weapons then items.
+	TArray<FInventorySlotView> mSlots;
+	TArray<FBox2D> mSlotRects;
+	bool mIsShown = false;
+
+	int32 mHoveredSlot = INDEX_NONE;
+	int32 mLeftPressedSlot = INDEX_NONE;
+	int32 mDropSlot = INDEX_NONE;
+	FHoldToConfirm mDropHold;
+	// Slot and amount (0..1) of the dissolve drawn, which can still be rewinding after a release.
+	int32 mDissolveSlot = INDEX_NONE;
+	float mDissolveProgress = 0.0f;
+
+	FTimerHandle mInputTimer;
+	double mLastInputTime = 0.0;
+	FVector2D mLastMouseVisorUV = FVector2D(-1.0);
+	bool mWasLeftDown = false;
+	bool mWasRightDown = false;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UBorder>> mSlotBorders;
+	UPROPERTY()
+	TArray<TObjectPtr<UTextBlock>> mSlotNames;
+	UPROPERTY()
+	TArray<TObjectPtr<UTextBlock>> mSlotValues;
+	UPROPERTY()
+	TArray<TObjectPtr<UTextBlock>> mSlotTags;
+	UPROPERTY()
+	TArray<TObjectPtr<UImage>> mSlotIcons;
+	UPROPERTY()
+	TArray<TObjectPtr<UBorder>> mSlotGlows;
+	UPROPERTY()
+	UWidget* mDetailPanel = nullptr;
+	UPROPERTY()
+	UBorder* mDetailGlow = nullptr;
+	UPROPERTY()
+	UBorder* mBackdrop = nullptr;
+	UPROPERTY()
+	UBorder* mBackdropGlow = nullptr;
+	UPROPERTY()
+	UOverlay* mDissolveHolder = nullptr;
+	UPROPERTY()
+	UVisorDissolve* mDissolve = nullptr;
+	UPROPERTY()
+	UTextBlock* mDropLabel = nullptr;
+	UPROPERTY()
+	UCanvasPanel* mCanvas = nullptr;
+	UPROPERTY()
+	UBorder* mDetail = nullptr;
+	UPROPERTY()
+	UTextBlock* mDetailName = nullptr;
+	UPROPERTY()
+	UTextBlock* mDetailSub = nullptr;
+	UPROPERTY()
+	UTextBlock* mDetailActions = nullptr;
+	UPROPERTY()
+	UTextBlock* mTitle = nullptr;
+};

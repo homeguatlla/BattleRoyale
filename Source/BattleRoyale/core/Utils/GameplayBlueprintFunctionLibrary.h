@@ -6,9 +6,13 @@
 #include "GameplayTagContainer.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "BattleRoyale/core/Character/Components/SuitMode.h"
+#include "BattleRoyale/core/HUD/InventoryView.h"
 #include "BattleRoyale/core/HUD/PickupPromptData.h"
 #include "BattleRoyale/core/HUD/Visor/VisorCombatVisibility.h"
 #include "GameplayBlueprintFunctionLibrary.generated.h"
+
+struct FVisorProjection;
+class IIInventoryBag;
 
 class UInventoryItemStaticData;
 class IICharacter;
@@ -74,4 +78,17 @@ public:
 	// A flashing secondary module (it has news) is fully visible for a moment.
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category="Visor")
 	static float GetVisorModuleOpacity(ESuitMode suitMode, EVisorCombatVisibility combatVisibility, bool isFlashing);
+
+	// Splits the stowed items into the visor inventory slots: weapons in the weapon slots, the rest in
+	// the item slots, in order, empty slots at the end. Ammo is used on its own; items that can be
+	// equipped (heal cells) are equippable from the inventory, weapons are not (mouse wheel).
+	static FInventoryView MakeInventoryView(const TArray<FInventoryItemFacts>& items, int32 numWeaponSlots, int32 numItemSlots);
+
+	// What the HUD needs from every item in the bag (name, amount, weapon, ammo, equippable), in bag order.
+	// Items not replicated yet are skipped.
+	static TArray<FInventoryItemFacts> MakeInventoryItemFacts(const TScriptInterface<IIInventoryBag>& bag);
+
+	// Inverse projection hit test: the slot whose visor rect (visor UV) is drawn under that screen
+	// point once the visor is curved. INDEX_NONE when none.
+	static int32 FindInventorySlotAtScreen(const FVisorProjection& projection, const TArray<FBox2D>& slotVisorRects, const FVector2D& screenUV);
 };
