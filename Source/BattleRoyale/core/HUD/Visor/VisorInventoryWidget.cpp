@@ -29,14 +29,19 @@ namespace
 	constexpr float INVENTORY_VISOR_WEAPON_HEIGHT = 0.20f;
 	constexpr float INVENTORY_VISOR_WEAPON_GAP = 0.015f;
 	constexpr float INVENTORY_VISOR_ITEM_TOP = 0.46f;
-	constexpr float INVENTORY_VISOR_ITEM_HEIGHT = 0.17f;
+	constexpr float INVENTORY_VISOR_ITEM_HEIGHT = 0.13f;
 	// Square on a 16:9 visor.
 	constexpr float INVENTORY_VISOR_ITEM_WIDTH = INVENTORY_VISOR_ITEM_HEIGHT * 9.0f / 16.0f;
 	constexpr float INVENTORY_VISOR_ITEM_STEP = INVENTORY_VISOR_ITEM_WIDTH + 0.012f;
-	const FBox2D INVENTORY_VISOR_DETAIL_RECT(FVector2D(0.70f, 0.18f), FVector2D(0.87f, 0.63f));
+	constexpr float INVENTORY_VISOR_ITEM_ROW_STEP = INVENTORY_VISOR_ITEM_HEIGHT + 0.02f;
+	constexpr int32 INVENTORY_VISOR_ITEMS_PER_ROW = 4;
+	const FBox2D INVENTORY_VISOR_DETAIL_RECT(FVector2D(0.70f, 0.18f), FVector2D(0.87f, 0.74f));
 	const FVector2D INVENTORY_VISOR_TITLE_POSITION(INVENTORY_VISOR_LEFT, 0.09f);
 	const FVector2D INVENTORY_VISOR_WEAPONS_LABEL_POSITION(INVENTORY_VISOR_LEFT, 0.145f);
 	const FVector2D INVENTORY_VISOR_ITEMS_LABEL_POSITION(INVENTORY_VISOR_LEFT, 0.425f);
+	const FVector2D INVENTORY_VISOR_CAPACITY_LABEL_POSITION(INVENTORY_VISOR_LEFT + 0.06f, 0.425f);
+	// Item slot taken by a stowed weapon.
+	constexpr float INVENTORY_VISOR_LOCKED_ALPHA = 0.2f;
 	// Released before the drop: the dissolve rewinds this many times faster than it advanced.
 	constexpr float INVENTORY_VISOR_DISSOLVE_REWIND_SPEED = 4.0f;
 	constexpr float INVENTORY_VISOR_DISSOLVE_COVER_ALPHA = 0.94f;
@@ -50,7 +55,7 @@ namespace
 	const FVector2D INVENTORY_VISOR_WEAPON_ICON_SIZE(380.0f, 120.0f);
 	const FVector2D INVENTORY_VISOR_ITEM_ICON_SIZE(90.0f, 90.0f);
 	// Frame around the whole inventory: darkens the scene only behind it.
-	const FBox2D INVENTORY_VISOR_BACKDROP_RECT(FVector2D(0.11f, 0.065f), FVector2D(0.89f, 0.67f));
+	const FBox2D INVENTORY_VISOR_BACKDROP_RECT(FVector2D(0.11f, 0.065f), FVector2D(0.89f, 0.78f));
 	const FLinearColor INVENTORY_VISOR_BACKDROP_FILL(0.0f, 0.01f, 0.02f, 0.62f);
 	constexpr float INVENTORY_VISOR_BACKDROP_RADIUS = 18.0f;
 	// Darker than the HUD panels: the inventory sits over the whole scene.
@@ -78,7 +83,8 @@ UVisorInventoryWidget::UVisorInventoryWidget(const FObjectInitializer& objectIni
 	}
 	for (int32 i = 0; i < NUM_ITEM_SLOTS; ++i)
 	{
-		const FVector2D topLeft(INVENTORY_VISOR_LEFT + i * INVENTORY_VISOR_ITEM_STEP, INVENTORY_VISOR_ITEM_TOP);
+		const FVector2D topLeft(INVENTORY_VISOR_LEFT + (i % INVENTORY_VISOR_ITEMS_PER_ROW) * INVENTORY_VISOR_ITEM_STEP,
+			INVENTORY_VISOR_ITEM_TOP + (i / INVENTORY_VISOR_ITEMS_PER_ROW) * INVENTORY_VISOR_ITEM_ROW_STEP);
 		mSlotRects.Add(FBox2D(topLeft, topLeft + FVector2D(INVENTORY_VISOR_ITEM_WIDTH, INVENTORY_VISOR_ITEM_HEIGHT)));
 	}
 }
@@ -93,6 +99,7 @@ void UVisorInventoryWidget::ShowInventory(const FInventoryView& view)
 		const auto sourceIndex = isWeapon ? i : i - NUM_WEAPON_SLOTS;
 		mSlots[i] = source.IsValidIndex(sourceIndex) ? source[sourceIndex] : FInventorySlotView();
 	}
+	mCapacity = view.Capacity;
 	// A refresh can take the item being dropped away.
 	if (const auto* dropView = GetSlotView(mDropSlot); !dropView || dropView->IsEmpty())
 		CancelDrop();
@@ -149,6 +156,21 @@ FText UVisorInventoryWidget::GetSlotValueText(int32 slotIndex) const
 {
 	const auto* slotView = GetSlotView(slotIndex);
 	return slotView && !slotView->IsEmpty() ? FText::AsNumber(slotView->Value) : FText::GetEmpty();
+}
+
+bool UVisorInventoryWidget::IsSlotLocked(int32 slotIndex) const
+{
+	const auto* slotView = GetSlotView(slotIndex);
+	return slotView && slotView->IsLocked;
+}
+
+FText UVisorInventoryWidget::GetCapacityText() const
+{
+	if (mCapacity <= 0)
+		return FText::GetEmpty();
+	// Stowed weapons share the bag with the items.
+	const auto numUsed = mSlots.FilterByPredicate([](const FInventorySlotView& slotView) { return !slotView.IsEmpty(); }).Num();
+	return FText::FromString(FString::Printf(TEXT("%d/%d"), numUsed, mCapacity));
 }
 
 UTexture2D* UVisorInventoryWidget::GetSlotIcon(int32 slotIndex) const
@@ -264,6 +286,7 @@ void UVisorInventoryWidget::BuildTree()
 	mTitle = addLabel(TEXT("INVENTARIO"), 20, INVENTORY_VISOR_TITLE_POSITION);
 	addLabel(TEXT("ARMAS GUARDADAS"), 13, INVENTORY_VISOR_WEAPONS_LABEL_POSITION);
 	addLabel(TEXT("OBJETOS"), 13, INVENTORY_VISOR_ITEMS_LABEL_POSITION);
+	mCapacityLabel = addLabel(TEXT(""), 13, INVENTORY_VISOR_CAPACITY_LABEL_POSITION);
 
 	for (int32 i = 0; i < mSlotRects.Num(); ++i)
 		AddSlot(mCanvas, mSlotRects[i], i < NUM_WEAPON_SLOTS);
@@ -434,18 +457,23 @@ void UVisorInventoryWidget::Refresh()
 	{
 		const auto& slotView = mSlots[i];
 		const auto isEmpty = slotView.IsEmpty();
+		const auto isLocked = slotView.IsLocked;
 		const auto isHovered = i == mHoveredSlot && !isEmpty;
 		const auto isDissolving = i == mDissolveSlot && mDissolveProgress > 0.0f && !isEmpty;
 		const auto glowColour = isDissolving ? visor::DANGER : isHovered ? visor::HIGHLIGHT : accent;
-		const auto outline = isDissolving ? visor::DANGER : isHovered ? visor::HIGHLIGHT : isEmpty ? visor::WithAlpha(accent, 0.3f) : accent;
-		const auto fill = isEmpty ? visor::WithAlpha(INVENTORY_VISOR_SLOT_FILL, 0.4f) : INVENTORY_VISOR_SLOT_FILL;
+		const auto outline = isDissolving ? visor::DANGER : isHovered ? visor::HIGHLIGHT
+			: isLocked ? visor::WithAlpha(accent, INVENTORY_VISOR_LOCKED_ALPHA) : isEmpty ? visor::WithAlpha(accent, 0.3f) : accent;
+		const auto fill = isLocked ? visor::WithAlpha(INVENTORY_VISOR_SLOT_FILL, INVENTORY_VISOR_LOCKED_ALPHA)
+			: isEmpty ? visor::WithAlpha(INVENTORY_VISOR_SLOT_FILL, 0.4f) : INVENTORY_VISOR_SLOT_FILL;
 		mSlotBorders[i]->SetBrush(visor::MakeRoundedBrush(fill, outline, isEmpty ? 1.0f : 2.0f, INVENTORY_VISOR_SLOT_RADIUS));
 		mSlotGlows[i]->SetBrush(visor::MakeRoundedBrush(FLinearColor::Transparent,
 			visor::WithAlpha(glowColour, isEmpty ? 0.0f : isHovered || isDissolving ? INVENTORY_VISOR_HOVER_GLOW_ALPHA : INVENTORY_VISOR_GLOW_ALPHA),
 			INVENTORY_VISOR_GLOW_SPREAD, INVENTORY_VISOR_SLOT_RADIUS + INVENTORY_VISOR_GLOW_SPREAD));
 		mSlotNames[i]->SetText(GetSlotNameText(i));
 		mSlotValues[i]->SetText(GetSlotValueText(i));
-		mSlotTags[i]->SetVisibility(!isEmpty && slotView.IsAuto ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+		// The tag says AUTO on ammo, and that a stowed weapon takes the slot.
+		mSlotTags[i]->SetText(FText::FromString(isLocked ? TEXT("OCUPADO") : TEXT("AUTO")));
+		mSlotTags[i]->SetVisibility((!isEmpty && slotView.IsAuto) || isLocked ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
 
 		auto* icon = mSlotIcons[i].Get();
 		if (!isEmpty && slotView.Icon)
@@ -464,6 +492,8 @@ void UVisorInventoryWidget::Refresh()
 
 	if (mTitle)
 		mTitle->SetColorAndOpacity(FSlateColor(accent));
+	if (mCapacityLabel)
+		mCapacityLabel->SetText(GetCapacityText());
 	if (mBackdrop)
 	{
 		mBackdrop->SetBrush(visor::MakeRoundedBrush(INVENTORY_VISOR_BACKDROP_FILL, visor::WithAlpha(accent, 0.6f), 1.5f, INVENTORY_VISOR_BACKDROP_RADIUS));

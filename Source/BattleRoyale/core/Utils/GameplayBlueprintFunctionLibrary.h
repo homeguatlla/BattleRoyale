@@ -80,9 +80,10 @@ public:
 	static float GetVisorModuleOpacity(ESuitMode suitMode, EVisorCombatVisibility combatVisibility, bool isFlashing);
 
 	// Splits the stowed items into the visor inventory slots: weapons in the weapon slots, the rest in
-	// the item slots, in order, empty slots at the end. Ammo is used on its own; items that can be
-	// equipped (heal cells) are equippable from the inventory, weapons are not (mouse wheel).
-	static FInventoryView MakeInventoryView(const TArray<FInventoryItemFacts>& items, int32 numWeaponSlots, int32 numItemSlots);
+	// the item slots, in order, empty slots at the end. The bag capacity is shared: there are capacity
+	// item slots and the last ones, one per stowed weapon, are locked. Ammo is used on its own; items
+	// that can be equipped (heal cells) are equippable from the inventory, weapons are not (mouse wheel).
+	static FInventoryView MakeInventoryView(const TArray<FInventoryItemFacts>& items, int32 numWeaponSlots, int32 capacity);
 
 	// What the HUD needs from every item in the bag (name, amount, weapon, ammo, equippable), in bag order.
 	// Items not replicated yet are skipped.

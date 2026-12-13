@@ -51,6 +51,8 @@ public:
 private:
 	UPROPERTY()
 	TObjectPtr<UVisorInventoryWidget> mVisorInventory;
+	// Stowed weapons and items together (UInventoryComponent::MaxInventoryItems).
+	int32 mInventoryCapacity = 0;
 	UPROPERTY()
 	TObjectPtr<APlayerController> mPlayerController;
 };

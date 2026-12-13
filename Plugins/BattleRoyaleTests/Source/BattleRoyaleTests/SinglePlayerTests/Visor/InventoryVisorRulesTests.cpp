@@ -17,6 +17,8 @@ namespace
 	constexpr int32 INVENTORY_RULES_TEST_WEAPON_SLOTS = 2;
 	constexpr int32 INVENTORY_RULES_TEST_ITEM_SLOTS = 5;
 	constexpr float INVENTORY_RULES_TEST_TOLERANCE = 1.0e-3f;
+	// As the inventory component: stowed weapons and items share it.
+	constexpr int32 INVENTORY_RULES_TEST_CAPACITY = 7;
 
 	FInventoryItemFacts InventoryRulesTestItem(int32 id, const FName& name, int32 value, bool isWeapon, bool isAmmo, bool canBeEquipped)
 	{
@@ -105,6 +107,48 @@ bool FInventoryVisorRulesTest_When_ItemIsHealCell_Then_SlotIsEquippable::RunTest
 	TestFalse(TEXT("Heal cell is not auto"), view.ItemSlots[0].IsAuto);
 	// Weapons are swapped with the mouse wheel, never from the inventory.
 	TestFalse(TEXT("Weapon is not equippable from the inventory"), view.WeaponSlots[0].IsEquippable);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryVisorRulesTest_When_WeaponStowed_Then_OneItemSlotLocked,
+	"BattleRoyale.SinglePlayer.Visor.Inventory.Rules.When_WeaponStowed_Then_OneItemSlotLocked",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FInventoryVisorRulesTest_When_WeaponStowed_Then_OneItemSlotLocked::RunTest(const FString& Parameters)
+{
+	const auto view = UGameplayBlueprintFunctionLibrary::MakeInventoryView({
+		InventoryRulesTestItem(1, TEXT("Rifle"), 30, true, false, true),
+		InventoryRulesTestItem(2, TEXT("LightAmmo"), 60, false, true, false),
+	}, INVENTORY_RULES_TEST_WEAPON_SLOTS, INVENTORY_RULES_TEST_CAPACITY);
+
+	if (!TestEqual(TEXT("One item slot per unit of capacity"), view.ItemSlots.Num(), INVENTORY_RULES_TEST_CAPACITY))
+		return false;
+	TestEqual(TEXT("Capacity"), view.Capacity, INVENTORY_RULES_TEST_CAPACITY);
+	TestEqual(TEXT("Ammo in the first slot"), view.ItemSlots[0].Id, 2);
+	for (int32 i = 0; i < INVENTORY_RULES_TEST_CAPACITY - 1; ++i)
+		TestFalse(*FString::Printf(TEXT("Item slot %d free to use"), i), view.ItemSlots[i].IsLocked);
+	TestTrue(TEXT("Last item slot taken by the stowed weapon"), view.ItemSlots.Last().IsLocked);
+	TestTrue(TEXT("The locked slot holds no item"), view.ItemSlots.Last().IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryVisorRulesTest_When_SixItems_Then_AllShown,
+	"BattleRoyale.SinglePlayer.Visor.Inventory.Rules.When_SixItems_Then_AllShown",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FInventoryVisorRulesTest_When_SixItems_Then_AllShown::RunTest(const FString& Parameters)
+{
+	TArray<FInventoryItemFacts> items = { InventoryRulesTestItem(1, TEXT("Rifle"), 30, true, false, true) };
+	for (int32 id = 10; id < 16; ++id)
+		items.Add(InventoryRulesTestItem(id, TEXT("LightAmmo"), 60, false, true, false));
+
+	const auto view = UGameplayBlueprintFunctionLibrary::MakeInventoryView(items, INVENTORY_RULES_TEST_WEAPON_SLOTS, INVENTORY_RULES_TEST_CAPACITY);
+	if (!TestEqual(TEXT("Item slots"), view.ItemSlots.Num(), INVENTORY_RULES_TEST_CAPACITY))
+		return false;
+
+	for (int32 i = 0; i < 6; ++i)
+		TestEqual(*FString::Printf(TEXT("Item %d shown"), i), view.ItemSlots[i].Id, 10 + i);
+	TestTrue(TEXT("Seventh slot locked by the weapon"), view.ItemSlots[6].IsLocked);
 	return true;
 }
 

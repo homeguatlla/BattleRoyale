@@ -25,6 +25,7 @@ void AInventoryHUD::Initialize(int maxInventoryItems, int hudIndex, APlayerContr
 	TArray<TSubclassOf<UUserWidget>> widgetClasses, UVisorLayer* visorLayer)
 {
 	mPlayerController = playerController;
+	mInventoryCapacity = maxInventoryItems;
 	for (const auto& widgetClass : widgetClasses)
 	{
 		auto* widget = UVisorLayer::CreateHUDWidget(hudIndex, INVENTORY_HUD_NAME, playerController, widgetClass, visorLayer);
@@ -112,7 +113,7 @@ void AInventoryHUD::ShowOnVisor(const TScriptInterface<IIInventoryBag>& inventor
 {
 	const auto items = UGameplayBlueprintFunctionLibrary::MakeInventoryItemFacts(inventoryBag);
 	mVisorInventory->ShowInventory(UGameplayBlueprintFunctionLibrary::MakeInventoryView(
-		items, UVisorInventoryWidget::NUM_WEAPON_SLOTS, UVisorInventoryWidget::NUM_ITEM_SLOTS));
+		items, UVisorInventoryWidget::NUM_WEAPON_SLOTS, FMath::Min(mInventoryCapacity, UVisorInventoryWidget::NUM_ITEM_SLOTS)));
 }
 
 void AInventoryHUD::SetMouseForInventory(bool isInventoryOpen) const

@@ -1,6 +1,7 @@
 #include "CoreMinimal.h"
 #include "BattleRoyale/core/HUD/InventoryView.h"
 #include "BattleRoyale/core/HUD/Visor/VisorInventoryWidget.h"
+#include "BattleRoyale/core/Utils/GameplayBlueprintFunctionLibrary.h"
 #include "Blueprint/UserWidget.h"
 #include "Engine/Texture2D.h"
 
@@ -21,7 +22,8 @@ namespace
 	constexpr int32 INVENTORY_HUD_TEST_AMMO_SLOT = 2;
 	constexpr int32 INVENTORY_HUD_TEST_HEAL_SLOT = 3;
 	constexpr int32 INVENTORY_HUD_TEST_EMPTY_ITEM_SLOT = 4;
-	constexpr int32 INVENTORY_HUD_TEST_NUM_SLOTS = 7;
+	// 2 weapons + 7 items (bag capacity).
+	constexpr int32 INVENTORY_HUD_TEST_NUM_SLOTS = 9;
 
 	constexpr int32 INVENTORY_HUD_TEST_LAUNCHER_ID = 10;
 	constexpr int32 INVENTORY_HUD_TEST_AMMO_ID = 20;
@@ -238,6 +240,39 @@ bool FInventoryVisorHUDTest_When_HoldRightClickOneSecond_Then_DropRequestedForTh
 		}
 		return true;
 	}));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryVisorHUDTest_When_CountShown_Then_UsedOverCapacity,
+	"BattleRoyale.SinglePlayer.Visor.Inventory.HUD.When_CountShown_Then_UsedOverCapacity",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FInventoryVisorHUDTest_When_CountShown_Then_UsedOverCapacity::RunTest(const FString& Parameters)
+{
+	SUIT_TEST_GET_CHARACTER(character);
+	auto* module = InventoryHUDTestCreateModule(character);
+	if (!TestNotNull(TEXT("Module created"), module))
+		return false;
+
+	// One stowed weapon and five items in a bag of 7.
+	TArray<FInventoryItemFacts> items;
+	auto addItem = [&items](int32 id, bool isWeapon)
+	{
+		FInventoryItemFacts item;
+		item.Id = id;
+		item.Name = TEXT("Item");
+		item.Value = 1;
+		item.IsWeapon = isWeapon;
+		items.Add(item);
+	};
+	addItem(1, true);
+	for (int32 id = 10; id < 15; ++id)
+		addItem(id, false);
+	module->ShowInventory(UGameplayBlueprintFunctionLibrary::MakeInventoryView(items, UVisorInventoryWidget::NUM_WEAPON_SLOTS, 7));
+
+	TestEqual(TEXT("Bag use over capacity"), module->GetCapacityText().ToString(), FString(TEXT("6/7")));
+	TestTrue(TEXT("Last item slot locked"), module->IsSlotLocked(INVENTORY_HUD_TEST_NUM_SLOTS - 1));
+	TestFalse(TEXT("Sixth item slot free"), module->IsSlotLocked(INVENTORY_HUD_TEST_NUM_SLOTS - 2));
 	return true;
 }
 

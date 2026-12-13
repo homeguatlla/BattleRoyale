@@ -28,7 +28,8 @@ public:
 	UVisorInventoryWidget(const FObjectInitializer& objectInitializer);
 
 	static constexpr int32 NUM_WEAPON_SLOTS = 2;
-	static constexpr int32 NUM_ITEM_SLOTS = 5;
+	// Most item slots drawn (two rows); the bag capacity can show fewer.
+	static constexpr int32 NUM_ITEM_SLOTS = 7;
 
 	void ShowInventory(const FInventoryView& view);
 	void HideInventory();
@@ -37,6 +38,9 @@ public:
 	int32 GetNumSlots() const { return mSlots.Num(); }
 	FText GetSlotNameText(int32 slotIndex) const;
 	FText GetSlotValueText(int32 slotIndex) const;
+	bool IsSlotLocked(int32 slotIndex) const;
+	// Bag use over capacity, e.g. "6/7".
+	FText GetCapacityText() const;
 	// The icon the slot draws, null when it draws none.
 	UTexture2D* GetSlotIcon(int32 slotIndex) const;
 	// Where the slot is drawn on the flat visor, in visor UV (0..1).
@@ -86,6 +90,7 @@ private:
 	bool mIsShown = false;
 
 	int32 mHoveredSlot = INDEX_NONE;
+	int32 mCapacity = 0;
 	int32 mLeftPressedSlot = INDEX_NONE;
 	int32 mDropSlot = INDEX_NONE;
 	FHoldToConfirm mDropHold;
@@ -137,4 +142,6 @@ private:
 	UTextBlock* mDetailActions = nullptr;
 	UPROPERTY()
 	UTextBlock* mTitle = nullptr;
+	UPROPERTY()
+	UTextBlock* mCapacityLabel = nullptr;
 };

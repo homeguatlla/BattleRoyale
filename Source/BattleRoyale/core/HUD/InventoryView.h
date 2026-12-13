@@ -49,6 +49,9 @@ struct BATTLEROYALE_API FInventorySlotView
 	bool IsEquippable = false;
 	UPROPERTY(BlueprintReadWrite)
 	TObjectPtr<UTexture2D> Icon = nullptr;
+	// Item slot taken by a stowed weapon: the bag capacity is shared.
+	UPROPERTY(BlueprintReadWrite)
+	bool IsLocked = false;
 };
 
 // The stowed inventory split into the visor slots: weapons first, then the other items.
@@ -61,4 +64,7 @@ struct BATTLEROYALE_API FInventoryView
 	TArray<FInventorySlotView> WeaponSlots;
 	UPROPERTY(BlueprintReadWrite)
 	TArray<FInventorySlotView> ItemSlots;
+	// Stowed weapons and items together cannot exceed it.
+	UPROPERTY(BlueprintReadWrite)
+	int32 Capacity = 0;
 };

@@ -248,9 +248,11 @@ float UGameplayBlueprintFunctionLibrary::GetVisorModuleOpacity(ESuitMode suitMod
 	}
 }
 
-FInventoryView UGameplayBlueprintFunctionLibrary::MakeInventoryView(const TArray<FInventoryItemFacts>& items, int32 numWeaponSlots, int32 numItemSlots)
+FInventoryView UGameplayBlueprintFunctionLibrary::MakeInventoryView(const TArray<FInventoryItemFacts>& items, int32 numWeaponSlots, int32 capacity)
 {
+	const auto numItemSlots = capacity;
 	FInventoryView view;
+	view.Capacity = FMath::Max(capacity, 0);
 	view.WeaponSlots.SetNum(FMath::Max(numWeaponSlots, 0));
 	view.ItemSlots.SetNum(FMath::Max(numItemSlots, 0));
 
@@ -271,6 +273,15 @@ FInventoryView UGameplayBlueprintFunctionLibrary::MakeInventoryView(const TArray
 		slot.Icon = item.Icon;
 		// Weapons are swapped with the mouse wheel; ammo is used on its own.
 		slot.IsEquippable = item.CanBeEquipped && !item.IsWeapon && !item.IsAmmo;
+	}
+	// Stowed weapons take bag capacity too: one item slot each, from the end.
+	auto numToLock = items.FilterByPredicate([](const FInventoryItemFacts& item) { return item.IsWeapon; }).Num();
+	for (auto i = view.ItemSlots.Num() - 1; i >= 0 && numToLock > 0; --i)
+	{
+		if (!view.ItemSlots[i].IsEmpty())
+			break;
+		view.ItemSlots[i].IsLocked = true;
+		--numToLock;
 	}
 	return view;
 }
