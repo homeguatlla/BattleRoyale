@@ -9,6 +9,7 @@
 #include "BattleRoyale/core/GameMode/MultiplayerGameMode.h"
 #include "BattleRoyale/core/Utils/FSM/StatesMachineFactory.h"
 #include "Kismet/GameplayStatics.h"
+#include "Net/UnrealNetwork.h"
 
 
 APlayerStateBase::APlayerStateBase() :
@@ -26,6 +27,47 @@ mPlayerInteraction("")
 	
 	PrimaryActorTick.bCanEverTick = true;
 	SetActorTickEnabled(false);
+}
+
+void APlayerStateBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(APlayerStateBase, mTeamId);
+}
+
+void APlayerStateBase::BeginPlay()
+{
+	Super::BeginPlay();
+	NotifyPlayersChanged();
+}
+
+void APlayerStateBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	Super::EndPlay(EndPlayReason);
+	NotifyPlayersChanged();
+}
+
+void APlayerStateBase::SetTeamId(int teamId)
+{
+	mTeamId = teamId;
+	NotifyPlayersChanged();
+}
+
+void APlayerStateBase::OnRep_TeamId()
+{
+	NotifyPlayersChanged();
+}
+
+void APlayerStateBase::NotifyPlayersChanged() const
+{
+	// Also called while the world tears down, when the game instance may be gone,
+	// and from tests whose player states live outside any world.
+	if (!GetWorld())
+		return;
+
+	auto* gameInstance = Cast<UBattleRoyaleGameInstance>(GetGameInstance());
+	if (auto* eventDispatcher = gameInstance ? gameInstance->GetEventDispatcher() : nullptr)
+		eventDispatcher->OnPlayersChanged.Broadcast();
 }
 
 void APlayerStateBase::Tick(float DeltaSeconds)

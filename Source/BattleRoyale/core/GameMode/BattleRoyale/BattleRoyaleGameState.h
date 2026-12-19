@@ -38,6 +38,7 @@ private:
 	UFUNCTION()
 	void OnRep_InitialCountdownTime();
 	bool mDidCountdownStart = false;
+	bool mWasCountdownFinishNotified = false;
 	
 	
 	float mCountDownTime;

@@ -17,6 +17,26 @@ namespace visor
 	const FLinearColor HIGHLIGHT = FLinearColor::FromSRGBColor(FColor(0xFF, 0xC9, 0x4A));
 	const FLinearColor DANGER = FLinearColor::FromSRGBColor(FColor(255, 42, 58));
 	const FLinearColor INK =FLinearColor::FromSRGBColor(FColor(0x04, 0x18, 0x2C));
+	const FLinearColor HEALTH_HEALTHY = FLinearColor::FromSRGBColor(FColor(30, 150, 255));
+	const FLinearColor HEALTH_HURT = FLinearColor::FromSRGBColor(FColor(255, 176, 32));
+	const FLinearColor HEALTH_HURT_TEXT = FLinearColor::FromSRGBColor(FColor(0xFF, 0xD2, 0x7A));
+	const FLinearColor HEALTH_CRITICAL = FLinearColor::FromSRGBColor(FColor(255, 42, 58));
+	const FLinearColor HEALTH_CRITICAL_TEXT = FLinearColor::FromSRGBColor(FColor(0xFF, 0x6B, 0x78));
+
+	float GetHealthHurtAmount(float healthFraction)
+	{
+		return FMath::Clamp((HEALTH_HURT_START - healthFraction) / (HEALTH_HURT_START - HEALTH_HURT_FULL), 0.0f, 1.0f);
+	}
+
+	float GetHealthCriticalAmount(float healthFraction)
+	{
+		return FMath::Clamp((HEALTH_HURT_FULL - healthFraction) / (HEALTH_HURT_FULL - HEALTH_CRITICAL_THRESHOLD), 0.0f, 1.0f);
+	}
+
+	bool IsHealthCritical(float healthFraction)
+	{
+		return healthFraction <= HEALTH_CRITICAL_THRESHOLD;
+	}
 
 	FSlateBrush MakeRoundedBrush(const FLinearColor& fill, const FLinearColor& outline, float outlineWidth, float radius)
 	{

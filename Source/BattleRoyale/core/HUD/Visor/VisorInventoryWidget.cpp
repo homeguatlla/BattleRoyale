@@ -22,29 +22,40 @@
 
 namespace
 {
-	// Layout in visor UV (0..1 of the flat visor), kept away from the edges where the curve bends most.
-	constexpr float INVENTORY_VISOR_LEFT = 0.13f;
-	constexpr float INVENTORY_VISOR_WEAPON_TOP = 0.18f;
-	constexpr float INVENTORY_VISOR_WEAPON_WIDTH = 0.27f;
-	constexpr float INVENTORY_VISOR_WEAPON_HEIGHT = 0.20f;
-	constexpr float INVENTORY_VISOR_WEAPON_GAP = 0.015f;
-	constexpr float INVENTORY_VISOR_ITEM_TOP = 0.46f;
-	constexpr float INVENTORY_VISOR_ITEM_HEIGHT = 0.13f;
-	// Square on a 16:9 visor.
-	constexpr float INVENTORY_VISOR_ITEM_WIDTH = INVENTORY_VISOR_ITEM_HEIGHT * 9.0f / 16.0f;
-	constexpr float INVENTORY_VISOR_ITEM_STEP = INVENTORY_VISOR_ITEM_WIDTH + 0.012f;
-	constexpr float INVENTORY_VISOR_ITEM_ROW_STEP = INVENTORY_VISOR_ITEM_HEIGHT + 0.02f;
-	constexpr int32 INVENTORY_VISOR_ITEMS_PER_ROW = 4;
-	const FBox2D INVENTORY_VISOR_DETAIL_RECT(FVector2D(0.70f, 0.18f), FVector2D(0.87f, 0.74f));
-	const FVector2D INVENTORY_VISOR_TITLE_POSITION(INVENTORY_VISOR_LEFT, 0.09f);
-	const FVector2D INVENTORY_VISOR_WEAPONS_LABEL_POSITION(INVENTORY_VISOR_LEFT, 0.145f);
-	const FVector2D INVENTORY_VISOR_ITEMS_LABEL_POSITION(INVENTORY_VISOR_LEFT, 0.425f);
-	const FVector2D INVENTORY_VISOR_CAPACITY_LABEL_POSITION(INVENTORY_VISOR_LEFT + 0.06f, 0.425f);
+	// Layout in visor UV (0..1 of the flat visor). Two wings on the sides, where the visor curves like the
+	// health and weapon modules, above them; the centre and the crosshair stay clear.
+	const FBox2D INVENTORY_VISOR_LEFT_WING_RECT(FVector2D(0.04f, 0.16f), FVector2D(0.30f, 0.74f));
+	const FBox2D INVENTORY_VISOR_RIGHT_WING_RECT(FVector2D(0.70f, 0.16f), FVector2D(0.96f, 0.74f));
+	// Inner margin of the wings.
+	constexpr float INVENTORY_VISOR_WING_PADDING = 0.02f;
+	constexpr float INVENTORY_VISOR_LEFT = 0.04f + INVENTORY_VISOR_WING_PADDING;
+	constexpr float INVENTORY_VISOR_RIGHT_WING_LEFT = 0.70f + INVENTORY_VISOR_WING_PADDING;
+	constexpr float INVENTORY_VISOR_WING_CONTENT_WIDTH = 0.26f - 2.0f * INVENTORY_VISOR_WING_PADDING;
+	constexpr float INVENTORY_VISOR_SLOTS_TOP = 0.29f;
+	// Left wing: the stowed weapons, one above the other.
+	constexpr float INVENTORY_VISOR_WEAPON_HEIGHT = 0.19f;
+	constexpr float INVENTORY_VISOR_WEAPON_GAP = 0.02f;
+	// Right wing: the items, three per row.
+	constexpr int32 INVENTORY_VISOR_ITEMS_PER_ROW = 3;
+	constexpr float INVENTORY_VISOR_ITEM_GAP = 0.01f;
+	constexpr float INVENTORY_VISOR_ITEM_WIDTH =
+		(INVENTORY_VISOR_WING_CONTENT_WIDTH - (INVENTORY_VISOR_ITEMS_PER_ROW - 1) * INVENTORY_VISOR_ITEM_GAP) / INVENTORY_VISOR_ITEMS_PER_ROW;
+	// Taller than wide: room for the tag, the name, the icon and the amount.
+	constexpr float INVENTORY_VISOR_ITEM_HEIGHT = 0.14f;
+	// The items start higher than the weapons: the right wing has no title.
+	constexpr float INVENTORY_VISOR_ITEMS_TOP = 0.215f;
+	constexpr float INVENTORY_VISOR_ITEM_ROW_STEP = INVENTORY_VISOR_ITEM_HEIGHT + 0.015f;
+	// Detail card: hangs from the hovered slot towards the centre, next to its wing.
+	const FVector2D INVENTORY_VISOR_DETAIL_SIZE(0.15f, 0.24f);
+	constexpr float INVENTORY_VISOR_DETAIL_GAP = 0.015f;
+	const FVector2D INVENTORY_VISOR_TITLE_POSITION(INVENTORY_VISOR_LEFT, 0.185f);
+	const FVector2D INVENTORY_VISOR_WEAPONS_LABEL_POSITION(INVENTORY_VISOR_LEFT, 0.245f);
+	const FVector2D INVENTORY_VISOR_ITEMS_LABEL_POSITION(INVENTORY_VISOR_RIGHT_WING_LEFT, 0.185f);
+	const FVector2D INVENTORY_VISOR_CAPACITY_LABEL_POSITION(INVENTORY_VISOR_RIGHT_WING_LEFT + 0.05f, 0.185f);
 	// Item slot taken by a stowed weapon.
 	constexpr float INVENTORY_VISOR_LOCKED_ALPHA = 0.2f;
 	// Released before the drop: the dissolve rewinds this many times faster than it advanced.
 	constexpr float INVENTORY_VISOR_DISSOLVE_REWIND_SPEED = 4.0f;
-	constexpr float INVENTORY_VISOR_DISSOLVE_COVER_ALPHA = 0.94f;
 	// Space kept under the label for the amount.
 	constexpr float INVENTORY_VISOR_DROP_LABEL_BOTTOM = 34.0f;
 
@@ -52,18 +63,26 @@ namespace
 	constexpr float INVENTORY_VISOR_DROP_HOLD_TIME = 1.0f;
 	constexpr float INVENTORY_VISOR_SLOT_RADIUS = 6.0f;
 	// Box the icon is fitted into (keeps its aspect).
-	const FVector2D INVENTORY_VISOR_WEAPON_ICON_SIZE(380.0f, 120.0f);
-	const FVector2D INVENTORY_VISOR_ITEM_ICON_SIZE(90.0f, 90.0f);
-	// Frame around the whole inventory: darkens the scene only behind it.
-	const FBox2D INVENTORY_VISOR_BACKDROP_RECT(FVector2D(0.11f, 0.065f), FVector2D(0.89f, 0.78f));
-	const FLinearColor INVENTORY_VISOR_BACKDROP_FILL(0.0f, 0.01f, 0.02f, 0.62f);
-	constexpr float INVENTORY_VISOR_BACKDROP_RADIUS = 18.0f;
-	// Darker than the HUD panels: the inventory sits over the whole scene.
-	const FLinearColor INVENTORY_VISOR_SLOT_FILL = FLinearColor::FromSRGBColor(FColor(6, 26, 38, 190));
+	const FVector2D INVENTORY_VISOR_WEAPON_ICON_SIZE(300.0f, 100.0f);
+	// Item icons are drawn at this size whatever their texture size (small textures were left tiny).
+	const FVector2D INVENTORY_VISOR_ITEM_ICON_SIZE(44.0f, 44.0f);
+	// Same panels as the other visor modules (PANEL_FILL of the mode, accent outline): the scene stays visible.
+	constexpr float INVENTORY_VISOR_WING_RADIUS = 18.0f;
+	constexpr float INVENTORY_VISOR_WING_OUTLINE = 2.0f;
+	// Slots over the wing: a bit lighter so the wing fill does not add up to a dark block.
+	constexpr float INVENTORY_VISOR_SLOT_FILL_SCALE = 0.8f;
+	constexpr float INVENTORY_VISOR_EMPTY_FILL_SCALE = 0.35f;
+	constexpr float INVENTORY_VISOR_EMPTY_OUTLINE_ALPHA = 0.35f;
+	// Covers the item being dropped while it dissolves.
+	// visor::INK at 0.9 (literal: another file's globals are not initialised yet at static init).
+	const FLinearColor INVENTORY_VISOR_DISSOLVE_COVER = FLinearColor::FromSRGBColor(FColor(0x04, 0x18, 0x2C, 230));
 	constexpr float INVENTORY_VISOR_GLOW_SPREAD = 6.0f;
 	constexpr float INVENTORY_VISOR_GLOW_ALPHA = 0.18f;
 	constexpr float INVENTORY_VISOR_HOVER_GLOW_ALPHA = 0.4f;
 	constexpr float INVENTORY_VISOR_ICON_ALPHA = 0.9f;
+	// Same text look as the other visor modules: bold faces with a soft shadow.
+	const FVector2D INVENTORY_VISOR_TEXT_SHADOW_OFFSET(0.0f, 1.0f);
+	const FLinearColor INVENTORY_VISOR_TEXT_SHADOW(0.0f, 0.0f, 0.0f, 0.6f);
 }
 
 UVisorInventoryWidget::UVisorInventoryWidget(const FObjectInitializer& objectInitializer) : Super(objectInitializer)
@@ -78,13 +97,13 @@ UVisorInventoryWidget::UVisorInventoryWidget(const FObjectInitializer& objectIni
 	mSlots.SetNum(NUM_WEAPON_SLOTS + NUM_ITEM_SLOTS);
 	for (int32 i = 0; i < NUM_WEAPON_SLOTS; ++i)
 	{
-		const FVector2D topLeft(INVENTORY_VISOR_LEFT + i * (INVENTORY_VISOR_WEAPON_WIDTH + INVENTORY_VISOR_WEAPON_GAP), INVENTORY_VISOR_WEAPON_TOP);
-		mSlotRects.Add(FBox2D(topLeft, topLeft + FVector2D(INVENTORY_VISOR_WEAPON_WIDTH, INVENTORY_VISOR_WEAPON_HEIGHT)));
+		const FVector2D topLeft(INVENTORY_VISOR_LEFT, INVENTORY_VISOR_SLOTS_TOP + i * (INVENTORY_VISOR_WEAPON_HEIGHT + INVENTORY_VISOR_WEAPON_GAP));
+		mSlotRects.Add(FBox2D(topLeft, topLeft + FVector2D(INVENTORY_VISOR_WING_CONTENT_WIDTH, INVENTORY_VISOR_WEAPON_HEIGHT)));
 	}
 	for (int32 i = 0; i < NUM_ITEM_SLOTS; ++i)
 	{
-		const FVector2D topLeft(INVENTORY_VISOR_LEFT + (i % INVENTORY_VISOR_ITEMS_PER_ROW) * INVENTORY_VISOR_ITEM_STEP,
-			INVENTORY_VISOR_ITEM_TOP + (i / INVENTORY_VISOR_ITEMS_PER_ROW) * INVENTORY_VISOR_ITEM_ROW_STEP);
+		const FVector2D topLeft(INVENTORY_VISOR_RIGHT_WING_LEFT + (i % INVENTORY_VISOR_ITEMS_PER_ROW) * (INVENTORY_VISOR_ITEM_WIDTH + INVENTORY_VISOR_ITEM_GAP),
+			INVENTORY_VISOR_ITEMS_TOP + (i / INVENTORY_VISOR_ITEMS_PER_ROW) * INVENTORY_VISOR_ITEM_ROW_STEP);
 		mSlotRects.Add(FBox2D(topLeft, topLeft + FVector2D(INVENTORY_VISOR_ITEM_WIDTH, INVENTORY_VISOR_ITEM_HEIGHT)));
 	}
 }
@@ -271,11 +290,18 @@ void UVisorInventoryWidget::BuildTree()
 	mCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("Root"));
 	WidgetTree->RootWidget = mCanvas;
 
-	AddPanel(mCanvas, INVENTORY_VISOR_BACKDROP_RECT, mBackdrop, mBackdropGlow);
+	for (const auto& wingRect : { INVENTORY_VISOR_LEFT_WING_RECT, INVENTORY_VISOR_RIGHT_WING_RECT })
+	{
+		UBorder* wing = nullptr;
+		UBorder* wingGlow = nullptr;
+		AddPanel(mCanvas, wingRect, wing, wingGlow);
+		mWingPanels.Add(wing);
+		mWingGlows.Add(wingGlow);
+	}
 
 	auto addLabel = [this](const TCHAR* text, float size, const FVector2D& position) -> UTextBlock*
 	{
-		auto* label = AddText(TEXT("ChakraPetch-SemiBold"), size, visor::TEXT_SUB);
+		auto* label = AddText(TEXT("ChakraPetch-Bold"), size, visor::TEXT_SUB);
 		label->SetText(FText::FromString(text));
 		auto* labelSlot = mCanvas->AddChildToCanvas(label);
 		labelSlot->SetAnchors(FAnchors(position.X, position.Y));
@@ -283,10 +309,10 @@ void UVisorInventoryWidget::BuildTree()
 		labelSlot->SetPosition(FVector2D::ZeroVector);
 		return label;
 	};
-	mTitle = addLabel(TEXT("INVENTARIO"), 20, INVENTORY_VISOR_TITLE_POSITION);
-	addLabel(TEXT("ARMAS GUARDADAS"), 13, INVENTORY_VISOR_WEAPONS_LABEL_POSITION);
-	addLabel(TEXT("OBJETOS"), 13, INVENTORY_VISOR_ITEMS_LABEL_POSITION);
-	mCapacityLabel = addLabel(TEXT(""), 13, INVENTORY_VISOR_CAPACITY_LABEL_POSITION);
+	mTitle = addLabel(TEXT("INVENTARIO"), 22, INVENTORY_VISOR_TITLE_POSITION);
+	addLabel(TEXT("ARMAS GUARDADAS"), 14, INVENTORY_VISOR_WEAPONS_LABEL_POSITION);
+	addLabel(TEXT("OBJETOS"), 14, INVENTORY_VISOR_ITEMS_LABEL_POSITION);
+	mCapacityLabel = addLabel(TEXT(""), 14, INVENTORY_VISOR_CAPACITY_LABEL_POSITION);
 
 	for (int32 i = 0; i < mSlotRects.Num(); ++i)
 		AddSlot(mCanvas, mSlotRects[i], i < NUM_WEAPON_SLOTS);
@@ -298,7 +324,7 @@ void UVisorInventoryWidget::BuildTree()
 	auto* dissolveSlot = mDissolveHolder->AddChildToOverlay(mDissolve);
 	dissolveSlot->SetHorizontalAlignment(HAlign_Fill);
 	dissolveSlot->SetVerticalAlignment(VAlign_Fill);
-	mDropLabel = AddText(TEXT("ChakraPetch-SemiBold"), 11, visor::DANGER);
+	mDropLabel = AddText(TEXT("ChakraPetch-Bold"), 12, visor::DANGER);
 	mDropLabel->SetText(FText::FromString(TEXT("SOLTANDO")));
 	auto* labelSlot = mDissolveHolder->AddChildToOverlay(mDropLabel);
 	labelSlot->SetHorizontalAlignment(HAlign_Center);
@@ -306,13 +332,13 @@ void UVisorInventoryWidget::BuildTree()
 	labelSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, INVENTORY_VISOR_DROP_LABEL_BOTTOM));
 	mDissolveHolder->SetVisibility(ESlateVisibility::Collapsed);
 
-	mDetailPanel = AddPanel(mCanvas, INVENTORY_VISOR_DETAIL_RECT, mDetail, mDetailGlow);
+	mDetailPanel = AddPanel(mCanvas, GetDetailVisorRect(0), mDetail, mDetailGlow);
 	mDetail->SetPadding(FMargin(16.0f, 14.0f));
 	auto* detailBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	mDetail->SetContent(detailBox);
-	mDetailName = AddText(TEXT("ChakraPetch-SemiBold"), 20, visor::TEXT_MAIN);
-	mDetailSub = AddText(TEXT("ChakraPetch-SemiBold"), 13, visor::TEXT_SUB);
-	mDetailActions = AddText(TEXT("ChakraPetch-SemiBold"), 14, visor::TEXT_MAIN);
+	mDetailName = AddText(TEXT("ChakraPetch-Bold"), 20, visor::TEXT_MAIN);
+	mDetailSub = AddText(TEXT("ChakraPetch-Bold"), 13, visor::TEXT_SUB);
+	mDetailActions = AddText(TEXT("ChakraPetch-Bold"), 14, visor::TEXT_MAIN);
 	mDetailActions->SetAutoWrapText(true);
 	detailBox->AddChildToVerticalBox(mDetailName);
 	detailBox->AddChildToVerticalBox(mDetailSub)->SetPadding(FMargin(0.0f, 2.0f, 0.0f, 0.0f));
@@ -328,7 +354,9 @@ void UVisorInventoryWidget::AddSlot(UCanvasPanel* canvas, const FBox2D& visorRec
 	UBorder* border = nullptr;
 	UBorder* glow = nullptr;
 	AddPanel(canvas, visorRect, border, glow);
-	border->SetPadding(FMargin(10.0f, 8.0f));
+	border->SetPadding(isWeapon ? FMargin(10.0f, 8.0f) : FMargin(8.0f, 6.0f));
+	// Long names are cut with an ellipsis inside the slot, never drawn over its border.
+	border->SetClipping(EWidgetClipping::ClipToBounds);
 	mSlotGlows.Add(glow);
 
 	auto* icon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
@@ -338,15 +366,24 @@ void UVisorInventoryWidget::AddSlot(UCanvasPanel* canvas, const FBox2D& visorRec
 	iconScale->SetContent(icon);
 	auto* iconSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
 	const auto& iconBox = isWeapon ? INVENTORY_VISOR_WEAPON_ICON_SIZE : INVENTORY_VISOR_ITEM_ICON_SIZE;
-	iconSize->SetMaxDesiredWidth(iconBox.X);
-	iconSize->SetMaxDesiredHeight(iconBox.Y);
+	if (isWeapon)
+	{
+		iconSize->SetMaxDesiredWidth(iconBox.X);
+		iconSize->SetMaxDesiredHeight(iconBox.Y);
+	}
+	else
+	{
+		iconSize->SetWidthOverride(iconBox.X);
+		iconSize->SetHeightOverride(iconBox.Y);
+	}
 	iconSize->SetContent(iconScale);
 
-	auto* tag = AddText(TEXT("ChakraPetch-SemiBold"), 10, visor::TEXT_SUB);
+	auto* tag = AddText(TEXT("ChakraPetch-Bold"), 11, visor::TEXT_SUB);
 	tag->SetText(FText::FromString(TEXT("AUTO")));
-	auto* name = AddText(TEXT("ChakraPetch-SemiBold"), isWeapon ? 16 : 12, visor::TEXT_MAIN);
+	auto* name = AddText(TEXT("ChakraPetch-Bold"), isWeapon ? 18 : 13, visor::TEXT_MAIN);
 	name->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
-	auto* value = AddText(TEXT("ChakraPetch-SemiBold"), isWeapon ? 30 : 22, visor::TEXT_MAIN);
+	name->SetClipping(EWidgetClipping::ClipToBounds);
+	auto* value = AddText(TEXT("ChakraPetch-Bold"), isWeapon ? 32 : 24, visor::TEXT_MAIN);
 
 	auto* box = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	box->AddChildToVerticalBox(tag);
@@ -376,7 +413,7 @@ void UVisorInventoryWidget::AddSlot(UCanvasPanel* canvas, const FBox2D& visorRec
 		iconSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		iconSlot->SetHorizontalAlignment(HAlign_Center);
 		iconSlot->SetVerticalAlignment(VAlign_Center);
-		iconSlot->SetPadding(FMargin(0.0f, 4.0f));
+		iconSlot->SetPadding(FMargin(0.0f, 2.0f));
 		box->AddChildToVerticalBox(value)->SetHorizontalAlignment(HAlign_Right);
 	}
 
@@ -411,6 +448,9 @@ UTextBlock* UVisorInventoryWidget::AddText(const TCHAR* fontFace, float size, co
 	auto* text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 	text->SetFont(visor::Font(fontFace, size));
 	text->SetColorAndOpacity(FSlateColor(colour));
+	// Dark drop shadow: the panels are translucent and the text must read over a bright scene.
+	text->SetShadowOffset(INVENTORY_VISOR_TEXT_SHADOW_OFFSET);
+	text->SetShadowColorAndOpacity(INVENTORY_VISOR_TEXT_SHADOW);
 	return text;
 }
 
@@ -422,6 +462,19 @@ void UVisorInventoryWidget::PlaceInVisorRect(UWidget* widget, UCanvasPanel* canv
 	canvasSlot->SetAnchors(FAnchors(visorRect.Min.X, visorRect.Min.Y, visorRect.Max.X, visorRect.Max.Y));
 	canvasSlot->SetOffsets(FMargin(0.0f));
 	canvasSlot->SetAlignment(FVector2D::ZeroVector);
+}
+
+FBox2D UVisorInventoryWidget::GetDetailVisorRect(int32 slotIndex) const
+{
+	const auto slotRect = GetSlotVisorRect(slotIndex);
+	const auto isLeftWing = slotIndex < NUM_WEAPON_SLOTS;
+	const auto& wingRect = isLeftWing ? INVENTORY_VISOR_LEFT_WING_RECT : INVENTORY_VISOR_RIGHT_WING_RECT;
+	const auto left = isLeftWing ? wingRect.Max.X + INVENTORY_VISOR_DETAIL_GAP
+		: wingRect.Min.X - INVENTORY_VISOR_DETAIL_GAP - INVENTORY_VISOR_DETAIL_SIZE.X;
+	// Level with the slot, kept within the wing height.
+	const auto top = FMath::Clamp(slotRect.Min.Y, wingRect.Min.Y, wingRect.Max.Y - INVENTORY_VISOR_DETAIL_SIZE.Y);
+	const FVector2D topLeft(left, top);
+	return FBox2D(topLeft, topLeft + INVENTORY_VISOR_DETAIL_SIZE);
 }
 
 const FInventorySlotView* UVisorInventoryWidget::GetSlotView(int32 slotIndex) const
@@ -453,6 +506,8 @@ void UVisorInventoryWidget::Refresh()
 		return;
 
 	const auto& accent = GetAccent();
+	const auto& panelFill = GetPanelFill();
+	const auto slotFill = visor::WithAlpha(panelFill, panelFill.A * INVENTORY_VISOR_SLOT_FILL_SCALE);
 	for (int32 i = 0; i < mSlotBorders.Num(); ++i)
 	{
 		const auto& slotView = mSlots[i];
@@ -462,9 +517,9 @@ void UVisorInventoryWidget::Refresh()
 		const auto isDissolving = i == mDissolveSlot && mDissolveProgress > 0.0f && !isEmpty;
 		const auto glowColour = isDissolving ? visor::DANGER : isHovered ? visor::HIGHLIGHT : accent;
 		const auto outline = isDissolving ? visor::DANGER : isHovered ? visor::HIGHLIGHT
-			: isLocked ? visor::WithAlpha(accent, INVENTORY_VISOR_LOCKED_ALPHA) : isEmpty ? visor::WithAlpha(accent, 0.3f) : accent;
-		const auto fill = isLocked ? visor::WithAlpha(INVENTORY_VISOR_SLOT_FILL, INVENTORY_VISOR_LOCKED_ALPHA)
-			: isEmpty ? visor::WithAlpha(INVENTORY_VISOR_SLOT_FILL, 0.4f) : INVENTORY_VISOR_SLOT_FILL;
+			: isLocked ? visor::WithAlpha(accent, INVENTORY_VISOR_LOCKED_ALPHA) : isEmpty ? visor::WithAlpha(accent, INVENTORY_VISOR_EMPTY_OUTLINE_ALPHA) : accent;
+		const auto fill = isLocked ? visor::WithAlpha(slotFill, slotFill.A * INVENTORY_VISOR_LOCKED_ALPHA)
+			: isEmpty ? visor::WithAlpha(slotFill, slotFill.A * INVENTORY_VISOR_EMPTY_FILL_SCALE) : slotFill;
 		mSlotBorders[i]->SetBrush(visor::MakeRoundedBrush(fill, outline, isEmpty ? 1.0f : 2.0f, INVENTORY_VISOR_SLOT_RADIUS));
 		mSlotGlows[i]->SetBrush(visor::MakeRoundedBrush(FLinearColor::Transparent,
 			visor::WithAlpha(glowColour, isEmpty ? 0.0f : isHovered || isDissolving ? INVENTORY_VISOR_HOVER_GLOW_ALPHA : INVENTORY_VISOR_GLOW_ALPHA),
@@ -494,11 +549,11 @@ void UVisorInventoryWidget::Refresh()
 		mTitle->SetColorAndOpacity(FSlateColor(accent));
 	if (mCapacityLabel)
 		mCapacityLabel->SetText(GetCapacityText());
-	if (mBackdrop)
+	for (int32 i = 0; i < mWingPanels.Num(); ++i)
 	{
-		mBackdrop->SetBrush(visor::MakeRoundedBrush(INVENTORY_VISOR_BACKDROP_FILL, visor::WithAlpha(accent, 0.6f), 1.5f, INVENTORY_VISOR_BACKDROP_RADIUS));
-		mBackdropGlow->SetBrush(visor::MakeRoundedBrush(FLinearColor::Transparent, visor::WithAlpha(accent, INVENTORY_VISOR_GLOW_ALPHA),
-			INVENTORY_VISOR_GLOW_SPREAD, INVENTORY_VISOR_BACKDROP_RADIUS + INVENTORY_VISOR_GLOW_SPREAD));
+		mWingPanels[i]->SetBrush(visor::MakeRoundedBrush(panelFill, accent, INVENTORY_VISOR_WING_OUTLINE, INVENTORY_VISOR_WING_RADIUS));
+		mWingGlows[i]->SetBrush(visor::MakeRoundedBrush(FLinearColor::Transparent, visor::WithAlpha(accent, INVENTORY_VISOR_GLOW_ALPHA),
+			INVENTORY_VISOR_GLOW_SPREAD, INVENTORY_VISOR_WING_RADIUS + INVENTORY_VISOR_GLOW_SPREAD));
 	}
 
 	const auto isDetailVisible = IsDetailVisible();
@@ -506,7 +561,8 @@ void UVisorInventoryWidget::Refresh()
 	if (isDetailVisible)
 	{
 		const auto& slotView = mSlots[mHoveredSlot];
-		mDetail->SetBrush(visor::MakeRoundedBrush(INVENTORY_VISOR_SLOT_FILL, visor::HIGHLIGHT, 2.0f, INVENTORY_VISOR_SLOT_RADIUS));
+		PlaceInVisorRect(mDetailPanel, mCanvas, GetDetailVisorRect(mHoveredSlot));
+		mDetail->SetBrush(visor::MakeRoundedBrush(panelFill, visor::HIGHLIGHT, 2.0f, INVENTORY_VISOR_SLOT_RADIUS));
 		mDetailGlow->SetBrush(visor::MakeRoundedBrush(FLinearColor::Transparent, visor::WithAlpha(visor::HIGHLIGHT, INVENTORY_VISOR_GLOW_ALPHA),
 			INVENTORY_VISOR_GLOW_SPREAD, INVENTORY_VISOR_SLOT_RADIUS + INVENTORY_VISOR_GLOW_SPREAD));
 		mDetailName->SetText(GetDetailNameText());
@@ -527,7 +583,7 @@ void UVisorInventoryWidget::RefreshDissolve()
 	if (isDissolving)
 	{
 		PlaceInVisorRect(mDissolveHolder, mCanvas, mSlotRects[mDissolveSlot]);
-		mDissolve->SetColours(visor::DANGER, visor::WithAlpha(INVENTORY_VISOR_SLOT_FILL, INVENTORY_VISOR_DISSOLVE_COVER_ALPHA));
+		mDissolve->SetColours(visor::DANGER, INVENTORY_VISOR_DISSOLVE_COVER);
 		mDissolve->SetProgress(mDissolveProgress);
 	}
 }

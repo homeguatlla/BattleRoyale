@@ -25,7 +25,15 @@
 #include "BattleRoyale/core/Utils/Inventory/InventoryArrayItem.h"
 #include "BattleRoyale/core/Utils/Inventory/InventoryItemInstance.h"
 #include "BattleRoyale/core/Utils/Inventory/InventoryItemStaticData.h"
+#include "AbilitySystemComponent.h"
+#include "BattleRoyale/core/Attributes/AttributeSetHealth.h"
+#include "BattleRoyale/core/GameMode/IPlayerState.h"
+#include "GameFramework/PlayerState.h"
 
+// CharacterBase.h brings the Windows GetObject macro (OnlineSubsystemSteam headers), which turns
+// TScriptInterface::GetObject into GetObjectW; it shows up whenever the unity build groups this file
+// after one that includes them.
+#undef GetObject
 
 UMaterialInstanceDynamic* UGameplayBlueprintFunctionLibrary::CreateAndAssignMaterialInstanceDynamicToMeshFromActor(AActor* actor)
 {
@@ -322,4 +330,51 @@ int32 UGameplayBlueprintFunctionLibrary::FindInventorySlotAtScreen(const FVisorP
 	// What the player sees under the cursor is what is drawn at this point of the flat visor.
 	const auto visorUV = projection.ScreenToVisor(screenUV);
 	return slotVisorRects.IndexOfByPredicate([&visorUV](const FBox2D& rect) { return rect.bIsValid && rect.IsInside(visorUV); });
+}
+
+TArray<FSquadMemberData> UGameplayBlueprintFunctionLibrary::MakeSquadMembers(int32 localTeamId, const TArray<FSquadPlayerFacts>& players)
+{
+	auto teammates = players.FilterByPredicate([localTeamId](const FSquadPlayerFacts& player)
+	{
+		return !player.IsLocalPlayer && player.TeamId == localTeamId;
+	});
+	teammates.Sort([](const FSquadPlayerFacts& a, const FSquadPlayerFacts& b)
+	{
+		return a.PlayerId != b.PlayerId ? a.PlayerId < b.PlayerId : a.Name < b.Name;
+	});
+
+	TArray<FSquadMemberData> members;
+	members.Reserve(teammates.Num());
+	for (const auto& teammate : teammates)
+	{
+		auto& member = members.AddDefaulted_GetRef();
+		member.PlayerId = teammate.PlayerId;
+		member.Name = teammate.Name;
+		member.Health = teammate.Health;
+		member.MaxHealth = teammate.MaxHealth;
+		// No max health yet means the attributes have not arrived: not dead, just unknown.
+		member.IsDead = teammate.MaxHealth > 0.0f && teammate.Health <= 0.0f;
+	}
+	return members;
+}
+
+FSquadPlayerFacts UGameplayBlueprintFunctionLibrary::MakeSquadPlayerFacts(const APlayerState* playerState, const APlayerState* localPlayerState)
+{
+	FSquadPlayerFacts facts;
+	if (!playerState)
+		return facts;
+
+	facts.PlayerId = playerState->GetPlayerId();
+	facts.Name = playerState->GetPlayerName();
+	facts.IsLocalPlayer = playerState == localPlayerState;
+	if (const auto* gamePlayerState = Cast<IIPlayerState>(playerState))
+	{
+		facts.TeamId = gamePlayerState->GetTeamId();
+		if (const auto* abilitySystem = gamePlayerState->GetAbilitySystemComponent())
+		{
+			facts.Health = abilitySystem->GetNumericAttribute(UAttributeSetHealth::GetHealthAttribute());
+			facts.MaxHealth = abilitySystem->GetNumericAttribute(UAttributeSetHealth::GetMaxHealthAttribute());
+		}
+	}
+	return facts;
 }

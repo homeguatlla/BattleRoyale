@@ -20,15 +20,6 @@ namespace
 {
 	const FVector2D HEALTH_MODULE_SIZE(400.0f, 92.0f);
 
-	// Health states, from the mockups: healthy blue, hurt amber, critical red.
-	const FLinearColor HEALTHY = FLinearColor::FromSRGBColor(FColor(30, 150, 255));
-	const FLinearColor HURT = FLinearColor::FromSRGBColor(FColor(255, 176, 32));
-	const FLinearColor CRITICAL = FLinearColor::FromSRGBColor(FColor(255, 42, 58));
-	const FLinearColor CRITICAL_TEXT = FLinearColor::FromSRGBColor(FColor(0xFF, 0x6B, 0x78));
-	const FLinearColor HURT_TEXT = FLinearColor::FromSRGBColor(FColor(0xFF, 0xD2, 0x7A));
-	constexpr float HURT_START = 0.60f;
-	constexpr float HURT_FULL = 0.35f;
-	constexpr float CRITICAL_THRESHOLD = 0.25f;
 	constexpr float VISUALS_RATE = 1.0f / 30.0f;
 	constexpr float DAMAGE_FLASH_DURATION = 0.35f;
 }
@@ -120,7 +111,7 @@ void UVisorHealthWidget::BuildTree()
 
 	mCriticalTag = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("CriticalTag"));
 	mCriticalTag->SetPadding(FMargin(8.0f, 1.0f));
-	mCriticalTag->SetBrush(visor::MakeRoundedBrush(CRITICAL, FLinearColor::Transparent, 0.0f, 4.0f));
+	mCriticalTag->SetBrush(visor::MakeRoundedBrush(visor::HEALTH_CRITICAL, FLinearColor::Transparent, 0.0f, 4.0f));
 	mCriticalTag->SetVisibility(ESlateVisibility::Collapsed);
 	UHorizontalBoxSlot* tagSlot = header->AddChildToHorizontalBox(mCriticalTag);
 	tagSlot->SetVerticalAlignment(VAlign_Center);
@@ -162,16 +153,16 @@ void UVisorHealthWidget::ApplyStyle()
 	}
 
 	const float percent = MaxHealth > 0.0f ? FMath::Clamp(mHealth / MaxHealth, 0.0f, 1.0f) : 0.0f;
-	const float hurt = FMath::Clamp((HURT_START - percent) / (HURT_START - HURT_FULL), 0.0f, 1.0f);
-	const float critical = FMath::Clamp((HURT_FULL - percent) / (HURT_FULL - CRITICAL_THRESHOLD), 0.0f, 1.0f);
-	const bool isCritical = percent <= CRITICAL_THRESHOLD;
+	const float hurt = visor::GetHealthHurtAmount(percent);
+	const float critical = visor::GetHealthCriticalAmount(percent);
+	const bool isCritical = visor::IsHealthCritical(percent);
 	// Critical: the whole panel breathes about twice per second.
 	const float pulse = isCritical ? 0.5f + 0.5f * FMath::Sin(mVisualsTime * 2.0f * PI * 1.8f) : 0.0f;
 
-	const FLinearColor stateColor = FMath::Lerp(FMath::Lerp(mAccent, HURT, hurt), CRITICAL, critical);
+	const FLinearColor stateColor = FMath::Lerp(FMath::Lerp(mAccent, visor::HEALTH_HURT, hurt), visor::HEALTH_CRITICAL, critical);
 	// Healthy follows the suit mode (blue in normal, red in combat).
-	const FLinearColor healthy = GetSuitMode() == ESuitMode::Combat ? visor::WithAlpha(mPanelFill, 1.0f) : HEALTHY;
-	const FLinearColor fillColor = FMath::Lerp(FMath::Lerp(healthy, HURT, hurt), CRITICAL, critical);
+	const FLinearColor healthy = GetSuitMode() == ESuitMode::Combat ? visor::WithAlpha(mPanelFill, 1.0f) : visor::HEALTH_HEALTHY;
+	const FLinearColor fillColor = FMath::Lerp(FMath::Lerp(healthy, visor::HEALTH_HURT, hurt), visor::HEALTH_CRITICAL, critical);
 	float fillAlpha = FMath::Lerp(FMath::Lerp(0.30f, 0.34f, hurt), 0.52f, critical) + pulse * 0.22f;
 	FLinearColor fill = visor::WithAlpha(fillColor, fillAlpha);
 	if (mDamageFlash > 0.0f)
@@ -183,8 +174,8 @@ void UVisorHealthWidget::ApplyStyle()
 	mPanelBorder->SetBrush(visor::MakeRoundedBrush(fill, stateColor, 2.0f + critical, 18.0f));
 	mBadgeBorder->SetBrush(visor::MakeRoundedBrush(stateColor, visor::WithAlpha(stateColor, 0.6f), 2.0f, 18.0f));
 
-	const FLinearColor textColor = isCritical ? FLinearColor::White : FMath::Lerp(visor::TEXT_MAIN, HURT_TEXT, hurt);
-	const FLinearColor barColor = FMath::Lerp(FMath::Lerp(visor::TEXT_MAIN, HURT, hurt), CRITICAL_TEXT, critical);
+	const FLinearColor textColor = isCritical ? FLinearColor::White : FMath::Lerp(visor::TEXT_MAIN, visor::HEALTH_HURT_TEXT, hurt);
+	const FLinearColor barColor = FMath::Lerp(FMath::Lerp(visor::TEXT_MAIN, visor::HEALTH_HURT, hurt), visor::HEALTH_CRITICAL_TEXT, critical);
 	mValueText->SetColorAndOpacity(FSlateColor(textColor));
 	mHealthBar->SetFillColorAndOpacity(barColor);
 	mCriticalTag->SetVisibility(isCritical ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
@@ -230,7 +221,7 @@ void UVisorHealthWidget::TickVisuals()
 {
 	mVisualsTime += VISUALS_RATE;
 	RefreshName();
-	const bool isCritical = MaxHealth > 0.0f && mHealth / MaxHealth <= CRITICAL_THRESHOLD;
+	const bool isCritical = MaxHealth > 0.0f && visor::IsHealthCritical(mHealth / MaxHealth);
 	if (mDamageFlash > 0.0f || isCritical)
 	{
 		mDamageFlash = FMath::Max(0.0f, mDamageFlash - VISUALS_RATE / DAMAGE_FLASH_DURATION);

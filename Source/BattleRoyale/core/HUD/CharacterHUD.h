@@ -6,6 +6,7 @@
 #include "BattleRoyale/core/PickableObjects/Weapons/IWeapon.h"
 #include "Blueprint/UserWidget.h"
 #include "BattleRoyale/core/Character/Components/SuitMode.h"
+#include "BattleRoyale/core/Team/SquadMemberData.h"
 #include "CharacterHUD.generated.h"
 
 class UVisorLayer;
@@ -70,6 +71,8 @@ private:
 	void OnHidePickupPrompt();
 	UFUNCTION()
 	void OnSuitModeChanged(ESuitMode suitMode);
+	UFUNCTION()
+	void OnRefreshSquad(const TArray<FSquadMemberData>& members);
 
 	UPROPERTY()
 	TArray<UUserWidget*> mHUDWidgets;

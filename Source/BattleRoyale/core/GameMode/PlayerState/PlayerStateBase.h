@@ -36,7 +36,8 @@ public:
 	
 	virtual bool IsPlayerReplicated() const override;
 	
-	virtual void SetTeamId(int teamId) override { mTeamId = teamId; }
+	// Replicated: clients need it to know their squad. Tells everyone the players changed.
+	virtual void SetTeamId(int teamId) override;
 	virtual int GetTeamId() const override { return mTeamId; }
 	virtual FString GetPlayerNickName() const override { return GetPlayerName(); }
 	virtual void AddKill() override { mNumKills++; }
@@ -70,7 +71,18 @@ public:
 	virtual void ForceFSMStateClient(BRPlayerStateFSM::PlayerStateState state) override;
 
 	virtual void BeginDestroy() override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
 private:
+	UFUNCTION()
+	void OnRep_TeamId();
+	// EventDispatcher OnPlayersChanged: this player joined, left or changed team.
+	void NotifyPlayersChanged() const;
+
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastAnnouncementOfNewDeath(const FString& killerName, const FString& victimName) const;
 
@@ -103,7 +115,8 @@ private:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = AbilitySystemComponent, meta = (AllowPrivateAccess = "true"))
 	UAbilitySystemComponentBase* mAbilitySystemComponent = nullptr;
 	
-	int mTeamId;
+	UPROPERTY(ReplicatedUsing = OnRep_TeamId)
+	int32 mTeamId;
 	int mNumKills;
 	bool mDidWin;
 	

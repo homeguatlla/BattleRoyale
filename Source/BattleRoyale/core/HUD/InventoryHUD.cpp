@@ -3,6 +3,7 @@
 
 #include "InventoryHUD.h"
 #include "IInventoryHUD.h"
+#include "ISuitModeHUD.h"
 #include "BattleRoyale/BattleRoyaleGameInstance.h"
 #include "BattleRoyale/core/PickableObjects/IPickupObject.h"
 #include "BattleRoyale/core/PickableObjects/PickableObjectBase.h"
@@ -55,7 +56,14 @@ void AInventoryHUD::BindToDelegate()
 		eventDispatcher->OnShowInventoryScreen.AddDynamic(this, &ThisClass::OnShowInventoryScreen);
 		eventDispatcher->OnHideInventoryScreen.AddDynamic(this, &ThisClass::OnHideInventoryScreen);
 		eventDispatcher->OnRefreshInventory.AddDynamic(this, &ThisClass::OnRefreshInventory);
+		eventDispatcher->OnSuitModeChanged.AddDynamic(this, &ThisClass::OnSuitModeChanged);
 	}
+}
+
+void AInventoryHUD::OnSuitModeChanged(ESuitMode suitMode)
+{
+	if (mVisorInventory)
+		ISuitModeHUD::Execute_OnSuitModeChanged(mVisorInventory, suitMode);
 }
 
 void AInventoryHUD::OnShowInventoryScreen(const TScriptInterface<IIInventoryBag> inventoryBag, const TScriptInterface<IPickupObject> equippedObject)

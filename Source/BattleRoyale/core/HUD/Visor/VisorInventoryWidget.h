@@ -15,8 +15,10 @@ class UTextBlock;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnInventorySlotRequest, int32 /*itemId*/);
 
-// Visor module: the stowed inventory (2 weapons + 5 items). The mouse is found on the curved visor
-// through the inverse projection; left click equips a heal cell, holding right click drops an item.
+// Visor module: the stowed inventory, on two wings at the sides of the visor (stowed weapons on the
+// left, items on the right) so it curves with the helmet like the other modules. The mouse is found
+// on the curved visor through the inverse projection; left click equips a heal cell, holding right
+// click drops an item.
 // Slots are indexed weapons first, then items. It only asks (OnEquipRequested / OnDropRequested):
 // the inventory HUD turns the requests into gameplay.
 UCLASS()
@@ -74,6 +76,8 @@ private:
 	static void PlaceInVisorRect(UWidget* widget, UCanvasPanel* canvas, const FBox2D& visorRect);
 
 	const FInventorySlotView* GetSlotView(int32 slotIndex) const;
+	// Where the detail card of the slot goes: next to the slot's wing, towards the centre.
+	FBox2D GetDetailVisorRect(int32 slotIndex) const;
 	void SetHoveredSlot(int32 slotIndex);
 	void CancelDrop();
 	void Refresh();
@@ -120,10 +124,11 @@ private:
 	UWidget* mDetailPanel = nullptr;
 	UPROPERTY()
 	UBorder* mDetailGlow = nullptr;
+	// Left wing (weapons) and right wing (items).
 	UPROPERTY()
-	UBorder* mBackdrop = nullptr;
+	TArray<TObjectPtr<UBorder>> mWingPanels;
 	UPROPERTY()
-	UBorder* mBackdropGlow = nullptr;
+	TArray<TObjectPtr<UBorder>> mWingGlows;
 	UPROPERTY()
 	UOverlay* mDissolveHolder = nullptr;
 	UPROPERTY()

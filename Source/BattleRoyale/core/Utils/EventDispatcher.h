@@ -7,6 +7,7 @@
 #include "Delegates/DelegateCombinations.h"
 #include "BattleRoyale/core/Character/Components/SuitMode.h"
 #include "BattleRoyale/core/HUD/PickupPromptData.h"
+#include "BattleRoyale/core/Team/SquadMemberData.h"
 #include "EventDispatcher.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnEquippedWeapon, TScriptInterface<IWeapon>, weapon);
@@ -47,6 +48,10 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnShowPickupPrompt, const FPickupPr
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnHidePickupPrompt);
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSuitModeChanged, ESuitMode, suitMode);
+
+// A player joined or left the match, or changed team (on every machine).
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnPlayersChanged);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRefreshSquad, const TArray<FSquadMemberData>&, members);
 
 UCLASS(Blueprintable)
 class BATTLEROYALE_API UEventDispatcher : public UObject
@@ -146,4 +151,11 @@ public:
 	// The suit of the local player changed its mode (USuitComponent).
 	UPROPERTY(BlueprintAssignable, Category="Suit")
 	FOnSuitModeChanged OnSuitModeChanged;
+
+	UPROPERTY(BlueprintAssignable, Category="Squad")
+	FOnPlayersChanged OnPlayersChanged;
+
+	// The local player's teammates (USquadComponent).
+	UPROPERTY(BlueprintAssignable, Category="Squad")
+	FOnRefreshSquad OnRefreshSquad;
 };

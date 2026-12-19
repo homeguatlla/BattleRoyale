@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
 #include "Blueprint/UserWidget.h"
+#include "BattleRoyale/core/Character/Components/SuitMode.h"
 #include "InventoryHUD.generated.h"
 
 class UInventoryBagVisual;
@@ -35,6 +36,9 @@ private:
 
 	UFUNCTION()
 	void OnRefreshInventory(const TScriptInterface<IIInventoryBag> inventoryBag);
+
+	UFUNCTION()
+	void OnSuitModeChanged(ESuitMode suitMode);
 
 	void ShowOnVisor(const TScriptInterface<IIInventoryBag>& inventoryBag) const;
 	// The visor module reads the mouse: cursor shown while the inventory is open.

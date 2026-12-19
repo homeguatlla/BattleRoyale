@@ -5,6 +5,7 @@
 #include "IGameHUD.h"
 #include "IHealthHUD.h"
 #include "IPickupHUD.h"
+#include "ISquadHUD.h"
 #include "ISuitModeHUD.h"
 #include "IPlayerHUD.h"
 #include "ISkillsHUD.h"
@@ -107,6 +108,8 @@ void ACharacterHUD::BindToDelegate()
 		eventDispatcher->OnHidePickupPrompt.AddDynamic(this, &ThisClass::OnHidePickupPrompt);
 
 		eventDispatcher->OnSuitModeChanged.AddDynamic(this, &ThisClass::OnSuitModeChanged);
+
+		eventDispatcher->OnRefreshSquad.AddDynamic(this, &ThisClass::OnRefreshSquad);
 	}
 }
 
@@ -235,4 +238,12 @@ void ACharacterHUD::OnHidePickupPrompt()
 void ACharacterHUD::OnSuitModeChanged(ESuitMode suitMode)
 {
 	ISuitModeHUD::NotifySuitModeChanged(mHUDWidgets, suitMode);
+}
+
+void ACharacterHUD::OnRefreshSquad(const TArray<FSquadMemberData>& members)
+{
+	ForEachWidgetImplementing(USquadHUD::StaticClass(), [&members](UUserWidget* widget)
+	{
+		ISquadHUD::Execute_OnRefreshSquad(widget, members);
+	});
 }

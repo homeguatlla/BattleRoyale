@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Inventario — alas laterales</title>
+<style>
+  :root {
+    --accent: #38E1FF;
+    --fill: rgba(30, 150, 255, 0.16);
+    --fill-slot: rgba(30, 150, 255, 0.12);
+    --text: #E6FBFF;
+    --sub: #CFEFFF;
+    --hi: #FFC94A;
+    --danger: #FF2A3A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #05080c; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; font-family: "Chakra Petch", "Rajdhani", "Segoe UI", sans-serif; color: var(--text); }
+
+  /* 16:9 stage scaled to the window */
+  .stage { position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px; transform-origin: center; overflow: hidden;
+    background:
+      linear-gradient(180deg, #7fa6c9 0%, #b9d0e3 38%, #dfe8ee 52%, #8d8f8c 53%, #a7a9a5 75%, #8a8c88 100%); }
+  .stage::before { /* a few scene props */
+    content: ""; position: absolute; left: 0; right: 0; top: 52%; height: 6%;
+    background: linear-gradient(90deg, #c9c23b 0 7%, transparent 7% 70%, #c47a2c 70% 100%); opacity: .55; }
+  .prop { position: absolute; background: #e9ecee; box-shadow: 0 30px 40px rgba(0,0,0,.25); }
+  .sphere { position: absolute; left: 820px; top: 470px; width: 260px; height: 260px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, rgba(120,170,220,.55), rgba(30,60,110,.65)); }
+
+  /* visor: whole HUD sits inside a perspective so the wings curve like the helmet */
+  .visor { position: absolute; inset: 0; perspective: 1300px; perspective-origin: 50% 50%; }
+  .visor::after { /* faint visor edge vignette */
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 70%, rgba(56,225,255,.10) 100%); }
+
+  .panel { position: absolute; border: 2px solid var(--accent); border-radius: 18px; background: var(--fill);
+    box-shadow: 0 0 0 6px rgba(56,225,255,.10), 0 0 22px rgba(56,225,255,.35), inset 0 0 18px rgba(56,225,255,.12);
+    text-shadow: 0 0 6px rgba(56,225,255,.55); }
+
+  .wing { top: 175px; height: 520px; width: 430px; padding: 22px 24px; }
+  .wing.left  { left: 60px;  transform-origin: 0% 50%;   transform: rotateY(24deg); }
+  .wing.right { right: 60px; transform-origin: 100% 50%; transform: rotateY(-24deg); }
+
+  .title { color: var(--accent); font-weight: 700; font-size: 26px; letter-spacing: 2px; }
+  .label { color: var(--sub); font-size: 15px; letter-spacing: 2px; margin: 14px 0 10px; opacity: .9; }
+  .label b { color: var(--accent); font-weight: 600; margin-left: 8px; }
+
+  .slot { position: relative; border: 2px solid var(--accent); border-radius: 6px; background: var(--fill-slot);
+    box-shadow: 0 0 10px rgba(56,225,255,.30); }
+  .slot.empty { border: 1px solid rgba(56,225,255,.35); box-shadow: none; background: rgba(30,150,255,.05); }
+  .slot.locked { border: 1px solid rgba(56,225,255,.25); background: rgba(30,150,255,.04); opacity: .7; }
+  .slot.hover { border-color: var(--hi); box-shadow: 0 0 16px rgba(255,201,74,.55); }
+
+  .weapons { display: flex; flex-direction: column; gap: 14px; }
+  .weapon { height: 178px; padding: 12px 16px; }
+  .weapon .name { font-size: 20px; font-weight: 600; }
+  .weapon .ammo { position: absolute; left: 16px; bottom: 8px; font-size: 38px; font-weight: 700; }
+  .weapon svg { position: absolute; right: 18px; top: 52px; width: 250px; opacity: .92; }
+  .weapon.empty .hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    color: rgba(207,239,255,.35); font-size: 14px; letter-spacing: 2px; text-shadow: none; }
+
+  .items { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .item { height: 128px; padding: 8px 10px; }
+  .item .tag { font-size: 11px; letter-spacing: 1px; color: var(--sub); opacity: .85; }
+  .item .name { font-size: 15px; font-weight: 600; line-height: 1.15; }
+  .item .icon { position: absolute; left: 50%; top: 58%; transform: translate(-50%, -50%); width: 34px; height: 34px; }
+  .item .qty { position: absolute; right: 10px; bottom: 4px; font-size: 28px; font-weight: 700; }
+  .item.locked .name { font-size: 12px; letter-spacing: 1px; color: var(--sub); font-weight: 500; }
+
+  /* drop hold progress on the hovered cell */
+  .hold { position: absolute; left: 8px; right: 8px; bottom: -9px; height: 4px; border-radius: 2px; background: rgba(0,0,0,.35); }
+  .hold i { display: block; height: 100%; width: 45%; border-radius: 2px; background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+
+  /* detail card: hangs towards the centre, linked by a line */
+  .detail { position: absolute; width: 240px; padding: 12px 14px; border: 2px solid var(--hi); border-radius: 6px;
+    background: rgba(30,150,255,.14); box-shadow: 0 0 16px rgba(255,201,74,.35); }
+  .detail .name { font-size: 18px; font-weight: 700; color: var(--hi); text-shadow: 0 0 6px rgba(255,201,74,.5); }
+  .detail .line2 { font-size: 13px; color: var(--sub); margin-top: 4px; }
+  .detail .keys { margin-top: 10px; font-size: 12px; letter-spacing: 1px; color: var(--sub); display: grid; gap: 4px; }
+  .detail .keys span { color: var(--text); border: 1px solid rgba(207,239,255,.5); border-radius: 4px; padding: 0 5px; margin-right: 6px; }
+  .wing.right .detail { left: -262px; top: 160px; }
+  .leader { position: absolute; height: 2px; background: var(--hi); box-shadow: 0 0 6px var(--hi); transform-origin: 0 50%; }
+
+  .crosshair { position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; transform: translate(-50%, -50%); opacity: .55; }
+  .crosshair::before, .crosshair::after { content: ""; position: absolute; background: var(--text); }
+  .crosshair::before { left: 50%; top: 0; bottom: 0; width: 2px; transform: translateX(-50%); }
+  .crosshair::after { top: 50%; left: 0; right: 0; height: 2px; transform: translateY(-50%); }
+
+  /* existing modules for reference (health + weapon), same curving */
+  .health { left: 50px; bottom: 50px; width: 480px; height: 120px; transform-origin: 0% 50%; transform: rotateY(24deg); padding: 18px 24px; }
+  .health .row { display: flex; align-items: center; gap: 16px; }
+  .health .badge { width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: #04182C; font-weight: 700; font-size: 22px;
+    display: flex; align-items: center; justify-content: center; text-shadow: none; }
+  .health .nick { font-size: 24px; font-weight: 600; flex: 1; }
+  .health .hp { font-size: 34px; font-weight: 700; }
+  .health .bar { margin: 14px 0 0 60px; height: 12px; border-radius: 6px; background: rgba(0,0,0,.45); }
+  .health .bar i { display: block; width: 90%; height: 100%; border-radius: 6px; background: var(--text); box-shadow: 0 0 10px var(--accent); }
+  .gun { right: 50px; bottom: 50px; width: 430px; height: 140px; transform-origin: 100% 50%; transform: rotateY(-24deg); padding: 16px 22px; }
+  .gun .name { font-size: 20px; letter-spacing: 1px; font-weight: 600; }
+  .gun .ammo { font-size: 44px; font-weight: 700; margin-top: 4px; }
+  .gun .ammo small { font-size: 22px; opacity: .8; }
+
+  .note { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); font-family: "Segoe UI", sans-serif; font-size: 13px;
+    color: #04182C; background: rgba(230,251,255,.85); padding: 6px 12px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="prop" style="left:1010px;top:560px;width:130px;height:140px"></div>
+  <div class="prop" style="left:610px;top:520px;width:90px;height:60px;opacity:.8"></div>
+  <div class="sphere"></div>
+
+  <div class="note">Propuesta: inventario en dos alas sobre la zona curva del visor · colores comunes (PANEL_FILL + borde de acento 2 px) · sin oscurecer la escena</div>
+
+  <div class="visor">
+    <!-- LEFT WING: stowed weapons -->
+    <div class="panel wing left">
+      <div class="title">INVENTARIO</div>
+      <div class="label">ARMAS GUARDADAS</div>
+      <div class="weapons">
+        <div class="slot weapon">
+          <div class="name">Assault Rifle</div>
+          <svg viewBox="0 0 300 90" fill="#E6FBFF"><path d="M10 30h70l10-8h50l6-10h20l4 10h60v8h40v10h-40v8h-70l-12 30h-24l8-30h-30l-10 10h-12v-10h-70z"/></svg>
+          <div class="ammo">30</div>
+        </div>
+        <div class="slot weapon empty"><div class="hint">VACÍO</div></div>
+      </div>
+    </div>
+
+    <!-- RIGHT WING: items -->
+    <div class="panel wing right">
+      <div class="title" style="text-align:right">&nbsp;</div>
+      <div class="label">OBJETOS <b>4/7</b></div>
+      <div class="items">
+        <div class="slot item hover">
+          <div class="tag">&nbsp;</div><div class="name">Energy Cell</div>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#E6FBFF" stroke-width="1.8"><rect x="6" y="4" width="12" height="18" rx="2"/><path d="M10 2h4M13 8l-3 5h4l-3 5"/></svg>
+          <div class="qty">1</div>
+          <div class="hold"><i></i></div>
+        </div>
+        <div class="slot item">
+          <div class="tag">&nbsp;</div><div class="name">Energy Cell</div>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#E6FBFF" stroke-width="1.8"><rect x="6" y="4" width="12" height="18" rx="2"/><path d="M10 2h4M13 8l-3 5h4l-3 5"/></svg>
+          <div class="qty">1</div>
+        </div>
+        <div class="slot item">
+          <div class="tag">AUTO</div><div class="name">Light Ammo</div>
+          <svg class="icon" viewBox="0 0 24 24" fill="#E6FBFF"><path d="M5 8l1.5-4L8 8v13H5zM10.5 8L12 4l1.5 4v13h-3zM16 8l1.5-4L19 8v13h-3z"/></svg>
+          <div class="qty">41</div>
+        </div>
+        <div class="slot item locked"><div class="name">OCUPADO</div></div>
+        <div class="slot item empty"></div>
+        <div class="slot item empty"></div>
+        <div class="slot item empty"></div>
+      </div>
+
+      <div class="leader" style="left:-22px; top:118px; width:40px; transform:rotate(55deg)"></div>
+      <div class="detail">
+        <div class="name">Energy Cell</div>
+        <div class="line2">Restaura 25 de escudo</div>
+        <div class="keys">
+          <div><span>CLIC IZQ</span>Equipar</div>
+          <div><span>CLIC DER</span>Mantener para soltar</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="crosshair"></div>
+
+    <div class="panel health">
+      <div class="row"><div class="badge">1</div><div class="nick">DGuerrero-ASUSF17-…</div><div class="hp">90</div></div>
+      <div class="bar"><i></i></div>
+    </div>
+    <div class="panel gun">
+      <div class="name">GRENADE LAUNCHER</div>
+      <div class="ammo">3 <small>/ 5</small></div>
+    </div>
+  </div>
+</div>
+<script>
+  const stage = document.getElementById('stage');
+  const fit = () => { const s = Math.min(innerWidth / 1600, innerHeight / 900); stage.style.transform = `translate(-50%, -50%) scale(${s})`; };
+  addEventListener('resize', fit); fit();
+</script>
+</body>
+</html>

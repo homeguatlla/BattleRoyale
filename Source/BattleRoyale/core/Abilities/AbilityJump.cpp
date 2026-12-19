@@ -48,6 +48,11 @@ void UAbilityJump::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 			character->StartJumping();
 		}
 	}
+
+	// The jump itself is driven by the CharacterMovementComponent, so the ability is fire-and-forget.
+	// Ending it here keeps TryActivateAbility/EndAbility matched (a non-instanced ability that never
+	// ends leaks ActiveCount and triggers an ensure when the abilities are cleared).
+	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
 
 bool UAbilityJump::CanActivateAbility(const FGameplayAbilitySpecHandle Handle,

@@ -9,9 +9,11 @@
 #include "BattleRoyale/core/HUD/InventoryView.h"
 #include "BattleRoyale/core/HUD/PickupPromptData.h"
 #include "BattleRoyale/core/HUD/Visor/VisorCombatVisibility.h"
+#include "BattleRoyale/core/Team/SquadMemberData.h"
 #include "GameplayBlueprintFunctionLibrary.generated.h"
 
 struct FVisorProjection;
+class APlayerState;
 class IIInventoryBag;
 
 class UInventoryItemStaticData;
@@ -92,4 +94,11 @@ public:
 	// Inverse projection hit test: the slot whose visor rect (visor UV) is drawn under that screen
 	// point once the visor is curved. INDEX_NONE when none.
 	static int32 FindInventorySlotAtScreen(const FVisorProjection& projection, const TArray<FBox2D>& slotVisorRects, const FVector2D& screenUV);
+
+	// The local player's teammates among the players of the match: same team, not the local player,
+	// ordered by player id (then name) so the rows do not move. Dead when the health is 0.
+	static TArray<FSquadMemberData> MakeSquadMembers(int32 localTeamId, const TArray<FSquadPlayerFacts>& players);
+
+	// What the squad needs from a PlayerState (team, name, health of its ASC).
+	static FSquadPlayerFacts MakeSquadPlayerFacts(const APlayerState* playerState, const APlayerState* localPlayerState);
 };

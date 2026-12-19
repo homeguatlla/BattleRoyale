@@ -7,7 +7,7 @@
 #include "GameFramework/PlayerController.h"
 #include "PlayerControllerBase.generated.h"
 
-class ABattleRoyaleGameState;
+class USquadComponent;
 /**
  * 
  */
@@ -18,12 +18,14 @@ class BATTLEROYALE_API APlayerControllerBase : public APlayerController, public 
 	GENERATED_BODY()
 
 public:
+	APlayerControllerBase();
+
 	virtual void EnableInput(bool enable) override;
+	USquadComponent* GetSquadComponent() const { return mSquadComponent; }
 	float GetServerTime() const;
 	virtual void ReceivedPlayer() override; //Sync with server clock as soon as possible.
 
 protected:
-	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
@@ -44,7 +46,11 @@ private:
 	void ClientReportServerTime(float timeOfClientRequest, float timeServerReceivedClientRequest);
 	void CheckTimeSync(float DeltaSeconds);
 	void CheckConnectivity() const;
-	void UpdateCountDownTime(float deltaSeconds);
+	bool IsGameHUDReady() const;
+	// Lifts the black fade started in ReceivedPlayer once the game HUD (with the pre-match background) has its widgets.
+	void StopFadeWhenGameHUDIsReady();
+
+	bool mIsWaitingForGameHUD = false;
 
 	float mClientServerDelta = 0.0f; //Difference between Client and Server time.
 
@@ -53,11 +59,7 @@ private:
 
 	float mTimeSyncRunningTime = 0.0f;
 
-	//Count down
-	float mCountDownTime = 0.0f;
-	int mInitialCountdownTime = 0;
-	int mRemainingSeconds = 0;
-
-	UPROPERTY()
-	ABattleRoyaleGameState* mGameState;
+	// The local player's teammates. On the controller so it outlives the character.
+	UPROPERTY(VisibleAnywhere, Category = "Squad")
+	TObjectPtr<USquadComponent> mSquadComponent;
 };

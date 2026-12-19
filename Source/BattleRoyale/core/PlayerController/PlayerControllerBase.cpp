@@ -2,13 +2,20 @@
 #include "PlayerControllerBase.h"
 
 #include "BattleRoyale/BattleRoyaleGameInstance.h"
-#include "BattleRoyale/core/GameMode/BattleRoyale/BattleRoyaleGameState.h"
 #include "BattleRoyale/core/GameMode/PlayerState/PlayerStateBase.h"
 #include "GameFramework/GameStateBase.h"
+#include "GameFramework/HUD.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "BattleRoyale/core/Team/SquadComponent.h"
 
 
 class UMultiplayerSessionsSubsystem;
+
+APlayerControllerBase::APlayerControllerBase()
+{
+	mSquadComponent = CreateDefaultSubobject<USquadComponent>(TEXT("SquadComponent"));
+}
 
 void APlayerControllerBase::ClientEnableInput_Implementation(bool enable)
 {
@@ -39,19 +46,39 @@ void APlayerControllerBase::ReceivedPlayer()
 {
 	Super::ReceivedPlayer();
 
-	if(IsLocalController())
+	if(!IsLocalController())
+		return;
+
+	ServerRequestServerTime(GetWorld()->GetTimeSeconds());
+
+	// Until the game HUD has created its widgets nothing covers the map: hide it so clients don't see it
+	// before the countdown background.
+	if(!IsGameHUDReady() && PlayerCameraManager)
 	{
-		ServerRequestServerTime(GetWorld()->GetTimeSeconds());
+		PlayerCameraManager->SetManualCameraFade(1.0f, FLinearColor::Black, false);
+		UE_LOG(LogTemp, Warning, TEXT("[CountdownDbg] %s %s frame=%llu t=%.3f"), GetNetMode() == NM_Client ? TEXT("Client") : TEXT("Server"), TEXT("PC fade start"), (uint64)GFrameCounter, GetWorld() ? GetWorld()->GetTimeSeconds() : -1.0); // TEMP
+		mIsWaitingForGameHUD = true;
 	}
 }
 
-void APlayerControllerBase::BeginPlay()
+bool APlayerControllerBase::IsGameHUDReady() const
 {
-	Super::BeginPlay();
+	// Clients get a placeholder AHUD (SpawnDefaultHUD) until ClientSetHUD arrives, and the game HUD
+	// creates its widgets in BeginPlay, which on clients waits until the GameState has replicated.
+	return MyHUD && MyHUD->GetClass() != AHUD::StaticClass() && MyHUD->HasActorBegunPlay();
+}
 
-	const auto gameState = UGameplayStatics::GetGameState(GetWorld());
-	check(gameState);
-	mGameState = Cast<ABattleRoyaleGameState>(gameState);
+void APlayerControllerBase::StopFadeWhenGameHUDIsReady()
+{
+	if(!mIsWaitingForGameHUD || !IsGameHUDReady())
+		return;
+
+	mIsWaitingForGameHUD = false;
+	if(PlayerCameraManager)
+	{
+		PlayerCameraManager->StopCameraFade();
+		UE_LOG(LogTemp, Warning, TEXT("[CountdownDbg] %s %s frame=%llu t=%.3f"), GetNetMode() == NM_Client ? TEXT("Client") : TEXT("Server"), TEXT("PC fade stop"), (uint64)GFrameCounter, GetWorld() ? GetWorld()->GetTimeSeconds() : -1.0); // TEMP
+	}
 }
 
 void APlayerControllerBase::Tick(float DeltaSeconds)
@@ -59,23 +86,10 @@ void APlayerControllerBase::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	
 	CheckTimeSync(DeltaSeconds);
+	StopFadeWhenGameHUDIsReady();
 	if(IsLocalController())
 	{
 		CheckConnectivity();
-	}
-
-	if(HasAuthority())
-	{
-		return;
-	}
-	
-	if(mGameState && mGameState->DidCountdownStart())
-	{
-		if(mCountDownTime == 0)
-		{
-			mCountDownTime = mGameState->GetCountDownTimeLeft();
-		}
-		UpdateCountDownTime(DeltaSeconds);
 	}
 }
 
@@ -106,23 +120,6 @@ void APlayerControllerBase::CheckConnectivity() const
 	check(eventDispatcher);
 	
 	eventDispatcher->OnShowConnectivity.Broadcast(ping);
-}
-
-void APlayerControllerBase::UpdateCountDownTime(float deltaSeconds)
-{
-	const auto serverWorldTimeSeconds = mGameState->GetServerWorldTimeSeconds();
-	const auto secondsLeft = FMath::CeilToInt(mCountDownTime - serverWorldTimeSeconds);
-
-	UE_LOG(LogGameState, Log, TEXT("APlayerControllerBase::UpdateCountDownTime Countdown %f"), mCountDownTime - serverWorldTimeSeconds);
-	if(mRemainingSeconds != secondsLeft)
-	{
-		//Has passed one second: update UI
-		const auto gameInstance = Cast<UBattleRoyaleGameInstance>(GetGameInstance());
-		auto remainingTime = FMath::Max(0.0f, mCountDownTime - serverWorldTimeSeconds );
-		mInitialCountdownTime -= serverWorldTimeSeconds;
-		gameInstance->GetEventDispatcher()->OnRefreshCountDown.Broadcast(remainingTime);
-	}
-	mRemainingSeconds = secondsLeft;
 }
 
 void APlayerControllerBase::ServerRequestServerTime_Implementation(float timeOfClientRequest)
