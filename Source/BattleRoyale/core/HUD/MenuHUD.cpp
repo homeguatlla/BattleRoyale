@@ -69,7 +69,7 @@ void AMenuHUD::OnGameOver()
 
 void AMenuHUD::OnRefreshCountDown(float time)
 {
-	static TMap<const AMenuHUD*, int> sRefreshDbgCount; if (sRefreshDbgCount.FindOrAdd(this)++ < 3) { UE_LOG(LogTemp, Warning, TEXT("[CountdownDbg] %s %s frame=%llu t=%.3f"), GetNetMode() == NM_Client ? TEXT("Client") : TEXT("Server"), TEXT("MenuHUD OnRefreshCountDown"), (uint64)GFrameCounter, GetWorld() ? GetWorld()->GetTimeSeconds() : -1.0); // TEMP }
+	static TMap<const AMenuHUD*, int> sRefreshDbgCount; if (sRefreshDbgCount.FindOrAdd(this)++ < 3) { UE_LOG(LogTemp, Warning, TEXT("[CountdownDbg] %s %s frame=%llu t=%.3f"), GetNetMode() == NM_Client ? TEXT("Client") : TEXT("Server"), TEXT("MenuHUD OnRefreshCountDown"), (uint64)GFrameCounter, GetWorld() ? GetWorld()->GetTimeSeconds() : -1.0); } // TEMP
 	if(mHUDWidget->GetClass()->ImplementsInterface(UCounterDownMenuHUD::StaticClass()))
 	{
 		ICounterDownMenuHUD::Execute_OnRefreshCountDown(mHUDWidget, time);
