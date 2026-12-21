@@ -101,4 +101,15 @@ public:
 
 	// What the squad needs from a PlayerState (team, name, health of its ASC).
 	static FSquadPlayerFacts MakeSquadPlayerFacts(const APlayerState* playerState, const APlayerState* localPlayerState);
+
+	// The teammates of localPlayerState among the players of its match (MakeSquadMembers over the GameState
+	// player array, skipping players being destroyed).
+	static TArray<FSquadMemberData> GetSquadMembers(const APlayerState* localPlayerState);
+
+	// Teammate a dead player spectates: keeps currentTargetId while that teammate is alive, otherwise the next
+	// alive teammate after it in list order (wrapping), or the first alive one. INDEX_NONE when none is alive.
+	static int32 PickSpectateTarget(const TArray<FSquadMemberData>& teammates, int32 currentTargetId);
+
+	// Chase camera of the spectator: armLength behind pivot along aimRotation, lifted by height, looking along aimRotation.
+	static void ComputeChaseView(const FVector& pivot, const FRotator& aimRotation, float armLength, float height, FVector& outLocation, FRotator& outRotation);
 };

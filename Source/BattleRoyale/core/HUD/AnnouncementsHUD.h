@@ -36,6 +36,8 @@ private:
 
 	UFUNCTION()
 	void OnAnnouncePlayerWon();
+	UFUNCTION()
+	void OnSpectatingChanged(const FString& targetName);
 
 	UFUNCTION()
 	void OnAnnounceTeamsAndPlayersAlive(uint8 numTeams, uint8 numPlayers);

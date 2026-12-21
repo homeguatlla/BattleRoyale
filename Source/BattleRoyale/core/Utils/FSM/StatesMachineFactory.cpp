@@ -26,6 +26,7 @@
 #include "BattleRoyale/core/GameMode/PlayerState/FSM/States/Server/ServerDead.h"
 #include "BattleRoyale/core/GameMode/PlayerState/FSM/States/Server/ServerGameOver.h"
 #include "BattleRoyale/core/GameMode/PlayerState/FSM/States/Server/ServerVictory.h"
+#include "BattleRoyale/core/GameMode/PlayerState/FSM/States/Server/ServerSpectate.h"
 
 //FSM PlayerState Transitions
 #include "BattleRoyale/core/GameMode/PlayerState/FSM/Transitions/EnterDead.h"
@@ -33,6 +34,8 @@
 #include "BattleRoyale/core/GameMode/PlayerState/FSM/Transitions/EnterRestart.h"
 #include "BattleRoyale/core/GameMode/PlayerState/FSM/Transitions/EnterVictory.h"
 #include "BattleRoyale/core/GameMode/PlayerState/FSM/Transitions/Server/ServerEnterGameOver.h"
+#include "BattleRoyale/core/GameMode/PlayerState/FSM/Transitions/Server/ServerEnterSpectate.h"
+#include "BattleRoyale/core/GameMode/PlayerState/FSM/Transitions/Server/ServerEnterTeamEliminated.h"
 
 #include "StatesMachineBuilder.h"
 #include "BattleRoyale/core/GameMode/SinglePlayer/FSM/States/GameFinish.h"
@@ -126,16 +129,24 @@ namespace BattleRoyale
 				const auto dead = std::make_shared<BRPlayerStateFSM::ServerDead>();
 				const auto victory = std::make_shared<BRPlayerStateFSM::ServerVictory>();
 				const auto gameOver = std::make_shared<BRPlayerStateFSM::ServerGameOver>();
+				const auto spectate = std::make_shared<BRPlayerStateFSM::ServerSpectate>();
 					
+				// Dead: after the death screen time, spectate a living teammate, or the team is out (stats screen).
+				// A dead player whose team wins still gets the victory.
 				return builder.WithState(init)
 							  .WithState(gameLoop)
 							  .WithState(dead)
 							  .WithState(victory)
 							  .WithState(gameOver)
+							  .WithState(spectate)
 							  .WithTransition(std::make_unique<BRPlayerStateFSM::EnterGameLoop>(init, gameLoop))
 							  .WithTransition(std::make_unique<BRPlayerStateFSM::EnterDead>(gameLoop, dead))
 							  .WithTransition(std::make_unique<BRPlayerStateFSM::EnterVictory>(gameLoop, victory))
-							  .WithTransition(std::make_unique<BRPlayerStateFSM::ServerEnterGameOver>(dead, gameOver))
+							  .WithTransition(std::make_unique<BRPlayerStateFSM::EnterVictory>(dead, victory))
+							  .WithTransition(std::make_unique<BRPlayerStateFSM::EnterVictory>(spectate, victory))
+							  .WithTransition(std::make_unique<BRPlayerStateFSM::ServerEnterSpectate>(dead, spectate))
+							  .WithTransition(std::make_unique<BRPlayerStateFSM::ServerEnterTeamEliminated>(dead, gameOver))
+							  .WithTransition(std::make_unique<BRPlayerStateFSM::ServerEnterTeamEliminated>(spectate, gameOver))
 							  .WithTransition(std::make_unique<BRPlayerStateFSM::ServerEnterGameOver>(victory, gameOver))
 							  .WithInitialState(init->GetID())
 							  .Build(context);
@@ -158,6 +169,7 @@ namespace BattleRoyale
 							  .WithTransition(std::make_unique<BRPlayerStateFSM::EnterGameLoop>(init, gameLoop))
 							  .WithTransition(std::make_unique<BRPlayerStateFSM::EnterDead>(gameLoop, dead))
 							  .WithTransition(std::make_unique<BRPlayerStateFSM::EnterVictory>(gameLoop, victory))
+							  .WithTransition(std::make_unique<BRPlayerStateFSM::EnterVictory>(dead, victory))
 							  .WithTransition(std::make_unique<BRPlayerStateFSM::EnterRestart>(gameOver, restart))
 							  .WithInitialState(init->GetID())
 							  .Build(context);

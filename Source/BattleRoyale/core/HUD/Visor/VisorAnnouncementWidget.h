@@ -24,6 +24,7 @@ public:
 	virtual void OnAnnounceLocalKill_Implementation(const FString& victimName) override {}
 	virtual void OnAnnounceLocalDeath_Implementation(const FString& killerName) override {}
 	virtual void OnAnnouncePlayerWon_Implementation() override {}
+	virtual void OnAnnounceSpectating_Implementation(const FString& targetName) override {}
 	virtual void OnAnnounceTeamsAndPlayersAlive_Implementation(uint8 numTeams, uint8 numPlayers) override {}
 
 protected:

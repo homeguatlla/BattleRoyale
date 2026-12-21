@@ -70,4 +70,9 @@ public:
 	virtual void NotifyGameOverServer(bool hasMatchEnded, bool isWinner) = 0;
 	virtual void NotifyNumTeamsAndPlayersAlive(uint8 numTeams, uint8 numPlayers) = 0;
 	virtual void ForceFSMStateClient(BRPlayerStateFSM::PlayerStateState state) = 0;
+
+	// Any teammate still alive (the squad decides whether a dead player spectates or the team is out).
+	virtual bool HasLivingTeammate() const = 0;
+	// Server: points the player's camera at a living teammate (keeps the current one while alive) and tells the client.
+	virtual void SpectateTeammateServer() = 0;
 };

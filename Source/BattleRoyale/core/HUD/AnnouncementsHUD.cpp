@@ -41,6 +41,7 @@ void AAnnouncementsHUD::BindToDelegate()
 		eventDispatcher->OnAnnounceNewDeath.AddUniqueDynamic(this, &ThisClass::OnAnnounceNewDeath);
 		eventDispatcher->OnPlayerDead.AddUniqueDynamic(this, &ThisClass::OnPlayerDead);
 		eventDispatcher->OnAnnouncePlayerWon.AddUniqueDynamic(this, &ThisClass::OnAnnouncePlayerWon);
+		eventDispatcher->OnSpectatingChanged.AddUniqueDynamic(this, &ThisClass::OnSpectatingChanged);
 		eventDispatcher->OnAnnounceTeamsAndPlayersAlive.AddUniqueDynamic(this, &ThisClass::OnAnnounceTeamsAndPlayersAlive);
 		eventDispatcher->OnSuitModeChanged.AddUniqueDynamic(this, &ThisClass::OnSuitModeChanged);
 	}
@@ -95,6 +96,18 @@ void AAnnouncementsHUD::OnPlayerDead()
 		if (widget && widget->GetClass()->ImplementsInterface(UAnnouncementHUD::StaticClass()))
 		{
 			IAnnouncementHUD::Execute_OnAnnounceLocalDeath(widget, mLocalKillerName);
+		}
+	}
+}
+
+void AAnnouncementsHUD::OnSpectatingChanged(const FString& targetName)
+{
+	UE_LOG(LogTemp, Warning, TEXT("[SpectateDbg] AnnouncementsHUD OnSpectatingChanged %s, %d widgets"), *targetName, mHUDWidgets.Num()); // TEMP
+	for (UUserWidget* widget : mHUDWidgets)
+	{
+		if (widget && widget->GetClass()->ImplementsInterface(UAnnouncementHUD::StaticClass()))
+		{
+			IAnnouncementHUD::Execute_OnAnnounceSpectating(widget, targetName);
 		}
 	}
 }

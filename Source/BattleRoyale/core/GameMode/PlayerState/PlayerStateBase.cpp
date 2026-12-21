@@ -8,6 +8,8 @@
 #include "BattleRoyale/core/GameMode/GameModeCommon.h"
 #include "BattleRoyale/core/GameMode/MultiplayerGameMode.h"
 #include "BattleRoyale/core/Utils/FSM/StatesMachineFactory.h"
+#include "BattleRoyale/core/Utils/GameplayBlueprintFunctionLibrary.h"
+#include "GameFramework/GameStateBase.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 
@@ -178,6 +180,51 @@ void APlayerStateBase::ShowVictoryScreen() const
 	{
 		GetEventDispatcher()->OnAnnouncePlayerWon.Broadcast();
 	}
+}
+
+bool APlayerStateBase::HasLivingTeammate() const
+{
+	return UGameplayBlueprintFunctionLibrary::GetSquadMembers(this).ContainsByPredicate([](const FSquadMemberData& member) { return !member.IsDead; });
+}
+
+namespace
+{
+	constexpr float SPECTATE_CAMERA_BLEND_TIME = 0.5f;
+}
+
+void APlayerStateBase::SpectateTeammateServer()
+{
+	const auto targetId = UGameplayBlueprintFunctionLibrary::PickSpectateTarget(UGameplayBlueprintFunctionLibrary::GetSquadMembers(this), mSpectateTargetId);
+	auto* playerController = GetPlayerController();
+	const auto* gameState = GetWorld() ? GetWorld()->GetGameState() : nullptr;
+	if (targetId == INDEX_NONE || !playerController || !gameState)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[SpectateDbg] %s SpectateTeammateServer skipped: target=%d controller=%d gameState=%d"), *GetPlayerName(), targetId, playerController != nullptr, gameState != nullptr); // TEMP
+		return;
+	}
+
+	const auto* targetPlayerStatePtr = gameState->PlayerArray.FindByPredicate([targetId](const TObjectPtr<APlayerState>& playerState) { return playerState && playerState->GetPlayerId() == targetId; });
+	const auto* targetPlayerState = targetPlayerStatePtr ? targetPlayerStatePtr->Get() : nullptr;
+	auto* targetPawn = targetPlayerState ? targetPlayerState->GetPawn() : nullptr;
+	if (!targetPawn || (targetId == mSpectateTargetId && playerController->GetViewTarget() == targetPawn))
+	{
+		if (!targetPawn)
+			UE_LOG(LogTemp, Warning, TEXT("[SpectateDbg] %s SpectateTeammateServer: target %d has no pawn"), *GetPlayerName(), targetId); // TEMP
+		return;
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[SpectateDbg] %s now spectates %s (%s) cameraManager=%s"), *GetPlayerName(), *targetPlayerState->GetPlayerName(), *targetPawn->GetName(), playerController->PlayerCameraManager ? *playerController->PlayerCameraManager->GetClass()->GetName() : TEXT("none")); // TEMP
+
+	mSpectateTargetId = targetId;
+	// On the server this also sends the new view target to the owning client.
+	playerController->SetViewTargetWithBlend(targetPawn, SPECTATE_CAMERA_BLEND_TIME);
+	ClientNotifySpectating(targetPlayerState->GetPlayerName());
+}
+
+void APlayerStateBase::ClientNotifySpectating_Implementation(const FString& targetName)
+{
+	UE_LOG(LogTemp, Warning, TEXT("[SpectateDbg] %s ClientNotifySpectating %s netMode=%d dispatcher=%d"), *GetPlayerName(), *targetName, (int32)GetNetMode(), GetEventDispatcher() != nullptr); // TEMP
+	if (auto* eventDispatcher = GetEventDispatcher())
+		eventDispatcher->OnSpectatingChanged.Broadcast(targetName);
 }
 
 void APlayerStateBase::ShowDeathScreen() const

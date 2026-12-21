@@ -16,7 +16,8 @@ namespace BRPlayerStateFSM
 		STATE_GAME_OVER_SERVER = 7,
 		STATE_GAME_OVER_CLIENT = 8,
 		STATE_RESTART_CLIENT = 9,
-		STATE_RESTART_SERVER = 10
+		STATE_RESTART_SERVER = 10,
+		STATE_SPECTATE_SERVER = 11
 	};
 
 	static std::map<PlayerStateState, std::string> PlayerStateStateMap =
@@ -31,6 +32,7 @@ namespace BRPlayerStateFSM
 		{ PlayerStateState::STATE_GAME_OVER_SERVER, std::string("GameOverServer") },
 		{ PlayerStateState::STATE_GAME_OVER_CLIENT, std::string("GameOVerClient") },
 		{ PlayerStateState::STATE_RESTART_CLIENT, std::string("RestartClient") },
-		{ PlayerStateState::STATE_RESTART_SERVER, std::string("RestartServer") }
+		{ PlayerStateState::STATE_RESTART_SERVER, std::string("RestartServer") },
+		{ PlayerStateState::STATE_SPECTATE_SERVER, std::string("SpectateServer") }
 	};
 };

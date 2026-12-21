@@ -21,6 +21,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FRefreshTotalAmmo, int32, totalAmmo)
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnGameStarted);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnGameOver);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnPlayerDead);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSpectatingChanged, const FString&, targetName);
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnAnnounceNewDeath, const FString&, killerName, const FString&, victimName);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnAnnouncePlayerWon);
@@ -82,6 +83,10 @@ public:
 	
 	UPROPERTY(BlueprintAssignable, Category="Player")
 	FOnPlayerDead OnPlayerDead;
+
+	// The dead local player now spectates the teammate targetName.
+	UPROPERTY(BlueprintAssignable, Category = "Squad")
+	FOnSpectatingChanged OnSpectatingChanged;
 
 	UPROPERTY(BlueprintAssignable, Category="Player")
 	FRefreshNumKills OnRefreshNumKills;

@@ -70,6 +70,9 @@ public:
 	virtual void Restart() override;
 	virtual void ForceFSMStateClient(BRPlayerStateFSM::PlayerStateState state) override;
 
+	virtual bool HasLivingTeammate() const override;
+	virtual void SpectateTeammateServer() override;
+
 	virtual void BeginDestroy() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -107,6 +110,12 @@ private:
 	void MulticastCreateStatesMachine();
 	
 	APlayerController* GetPlayerController() const;
+
+	UFUNCTION(Client, Reliable)
+	void ClientNotifySpectating(const FString& targetName);
+
+	// Player id of the spectated teammate, INDEX_NONE when not spectating.
+	int32 mSpectateTargetId = INDEX_NONE;
 	UEventDispatcher* GetEventDispatcher() const;
 	
 	UPROPERTY()

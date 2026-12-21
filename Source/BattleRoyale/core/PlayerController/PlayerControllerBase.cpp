@@ -8,6 +8,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "BattleRoyale/core/Team/SquadComponent.h"
+#include "PlayerCameraManagerBase.h"
 
 
 class UMultiplayerSessionsSubsystem;
@@ -15,6 +16,8 @@ class UMultiplayerSessionsSubsystem;
 APlayerControllerBase::APlayerControllerBase()
 {
 	mSquadComponent = CreateDefaultSubobject<USquadComponent>(TEXT("SquadComponent"));
+	// Chases the spectated teammate in third person (a Blueprint child must not override this class).
+	PlayerCameraManagerClass = APlayerCameraManagerBase::StaticClass();
 }
 
 void APlayerControllerBase::ClientEnableInput_Implementation(bool enable)

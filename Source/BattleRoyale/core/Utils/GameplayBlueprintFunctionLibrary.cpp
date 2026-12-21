@@ -29,6 +29,7 @@
 #include "BattleRoyale/core/Attributes/AttributeSetHealth.h"
 #include "BattleRoyale/core/GameMode/IPlayerState.h"
 #include "GameFramework/PlayerState.h"
+#include "GameFramework/GameStateBase.h"
 
 // CharacterBase.h brings the Windows GetObject macro (OnlineSubsystemSteam headers), which turns
 // TScriptInterface::GetObject into GetObjectW; it shows up whenever the unity build groups this file
@@ -356,6 +357,47 @@ TArray<FSquadMemberData> UGameplayBlueprintFunctionLibrary::MakeSquadMembers(int
 		member.IsDead = teammate.MaxHealth > 0.0f && teammate.Health <= 0.0f;
 	}
 	return members;
+}
+
+TArray<FSquadMemberData> UGameplayBlueprintFunctionLibrary::GetSquadMembers(const APlayerState* localPlayerState)
+{
+	const auto* world = localPlayerState ? localPlayerState->GetWorld() : nullptr;
+	const auto* gameState = world ? world->GetGameState() : nullptr;
+	const auto* localGamePlayerState = Cast<IIPlayerState>(localPlayerState);
+	if (!gameState || !localGamePlayerState)
+		return {};
+
+	TArray<FSquadPlayerFacts> players;
+	for (const auto& playerStatePtr : gameState->PlayerArray)
+	{
+		const auto* playerState = playerStatePtr.Get();
+		if (IsValid(playerState) && !playerState->IsActorBeingDestroyed())
+			players.Add(MakeSquadPlayerFacts(playerState, localPlayerState));
+	}
+	return MakeSquadMembers(localGamePlayerState->GetTeamId(), players);
+}
+
+int32 UGameplayBlueprintFunctionLibrary::PickSpectateTarget(const TArray<FSquadMemberData>& teammates, int32 currentTargetId)
+{
+	const auto currentIndex = teammates.IndexOfByPredicate([currentTargetId](const FSquadMemberData& member) { return member.PlayerId == currentTargetId; });
+	if (currentIndex != INDEX_NONE && !teammates[currentIndex].IsDead)
+		return currentTargetId;
+
+	// From the one after the current target (or the start), around the whole list once.
+	const auto startIndex = currentIndex == INDEX_NONE ? 0 : currentIndex + 1;
+	for (int32 offset = 0; offset < teammates.Num(); ++offset)
+	{
+		const auto& member = teammates[(startIndex + offset) % teammates.Num()];
+		if (!member.IsDead)
+			return member.PlayerId;
+	}
+	return INDEX_NONE;
+}
+
+void UGameplayBlueprintFunctionLibrary::ComputeChaseView(const FVector& pivot, const FRotator& aimRotation, float armLength, float height, FVector& outLocation, FRotator& outRotation)
+{
+	outLocation = pivot - aimRotation.Vector() * armLength + FVector(0.0, 0.0, height);
+	outRotation = aimRotation;
 }
 
 FSquadPlayerFacts UGameplayBlueprintFunctionLibrary::MakeSquadPlayerFacts(const APlayerState* playerState, const APlayerState* localPlayerState)

@@ -15,6 +15,7 @@ namespace BRPlayerStateFSM
 	
 	void ServerDead::OnEnter(float deltaTime)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("[SpectateDbg] %s enters ServerDead, living teammate=%d"), *mPlayerState->GetPlayerNickName(), mPlayerState->HasLivingTeammate()); // TEMP
 		mCharacter->DieServer();
 		mPlayerState->ShowDeathScreen();
 		

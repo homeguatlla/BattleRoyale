@@ -11,7 +11,7 @@ class BATTLEROYALE_API UAnnouncementHUD : public UInterface
 /**
  * One-off messages about the match (as opposed to the match state shown all the time).
  */
-class IAnnouncementHUD
+class BATTLEROYALE_API IAnnouncementHUD
 {
 	GENERATED_BODY()
 
@@ -31,6 +31,10 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Announcement HUD")
 	void OnAnnouncePlayerWon();
+
+	// The dead local player now spectates the teammate targetName.
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Announcement HUD")
+	void OnAnnounceSpectating(const FString& targetName);
 
 	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Announcement HUD")
 	void OnAnnounceTeamsAndPlayersAlive(uint8 numTeams, uint8 numPlayers);
