@@ -59,7 +59,6 @@ void APlayerControllerBase::ReceivedPlayer()
 	if(!IsGameHUDReady() && PlayerCameraManager)
 	{
 		PlayerCameraManager->SetManualCameraFade(1.0f, FLinearColor::Black, false);
-		UE_LOG(LogTemp, Warning, TEXT("[CountdownDbg] %s %s frame=%llu t=%.3f"), GetNetMode() == NM_Client ? TEXT("Client") : TEXT("Server"), TEXT("PC fade start"), (uint64)GFrameCounter, GetWorld() ? GetWorld()->GetTimeSeconds() : -1.0); // TEMP
 		mIsWaitingForGameHUD = true;
 	}
 }
@@ -79,8 +78,8 @@ void APlayerControllerBase::StopFadeWhenGameHUDIsReady()
 	mIsWaitingForGameHUD = false;
 	if(PlayerCameraManager)
 	{
-		PlayerCameraManager->StopCameraFade();
-		UE_LOG(LogTemp, Warning, TEXT("[CountdownDbg] %s %s frame=%llu t=%.3f"), GetNetMode() == NM_Client ? TEXT("Client") : TEXT("Server"), TEXT("PC fade stop"), (uint64)GFrameCounter, GetWorld() ? GetWorld()->GetTimeSeconds() : -1.0); // TEMP
+		// Fade out instead of cutting: the new widgets get painted before the map shows through.
+		PlayerCameraManager->StartCameraFade(1.0f, 0.0f, HUDReadyFadeOutDuration, FLinearColor::Black, false, false);
 	}
 }
 

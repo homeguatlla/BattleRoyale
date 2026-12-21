@@ -28,7 +28,6 @@ void AMenuHUD::Initialize(
 		widgetsClasses[0]);
 
 	BindToDelegate();
-	UE_LOG(LogTemp, Warning, TEXT("[CountdownDbg] %s %s frame=%llu t=%.3f"), GetNetMode() == NM_Client ? TEXT("Client") : TEXT("Server"), TEXT("MenuHUD widget created"), (uint64)GFrameCounter, GetWorld() ? GetWorld()->GetTimeSeconds() : -1.0); // TEMP
 }
 
 void AMenuHUD::BindToDelegate()
@@ -51,7 +50,6 @@ void AMenuHUD::BindToDelegate()
 
 void AMenuHUD::OnGameStarted()
 {
-	UE_LOG(LogTemp, Warning, TEXT("[CountdownDbg] %s %s frame=%llu t=%.3f"), GetNetMode() == NM_Client ? TEXT("Client") : TEXT("Server"), TEXT("MenuHUD OnGameStarted"), (uint64)GFrameCounter, GetWorld() ? GetWorld()->GetTimeSeconds() : -1.0); // TEMP
 	if (mHUDWidget->GetClass()->ImplementsInterface(UGameHUD::StaticClass()))
 	{
 		IGameHUD::Execute_OnGameStarted(mHUDWidget);
@@ -60,7 +58,6 @@ void AMenuHUD::OnGameStarted()
 
 void AMenuHUD::OnGameOver()
 {
-	UE_LOG(LogTemp, Warning, TEXT("[CountdownDbg] %s %s frame=%llu t=%.3f"), GetNetMode() == NM_Client ? TEXT("Client") : TEXT("Server"), TEXT("MenuHUD OnGameOver"), (uint64)GFrameCounter, GetWorld() ? GetWorld()->GetTimeSeconds() : -1.0); // TEMP
 	if (mHUDWidget->GetClass()->ImplementsInterface(UGameHUD::StaticClass()))
 	{
 		IGameHUD::Execute_OnGameOver(mHUDWidget);
@@ -69,7 +66,6 @@ void AMenuHUD::OnGameOver()
 
 void AMenuHUD::OnRefreshCountDown(float time)
 {
-	static TMap<const AMenuHUD*, int> sRefreshDbgCount; if (sRefreshDbgCount.FindOrAdd(this)++ < 3) { UE_LOG(LogTemp, Warning, TEXT("[CountdownDbg] %s %s frame=%llu t=%.3f"), GetNetMode() == NM_Client ? TEXT("Client") : TEXT("Server"), TEXT("MenuHUD OnRefreshCountDown"), (uint64)GFrameCounter, GetWorld() ? GetWorld()->GetTimeSeconds() : -1.0); } // TEMP
 	if(mHUDWidget->GetClass()->ImplementsInterface(UCounterDownMenuHUD::StaticClass()))
 	{
 		ICounterDownMenuHUD::Execute_OnRefreshCountDown(mHUDWidget, time);
@@ -78,7 +74,6 @@ void AMenuHUD::OnRefreshCountDown(float time)
 
 void AMenuHUD::OnFinishCountDown()
 {
-	UE_LOG(LogTemp, Warning, TEXT("[CountdownDbg] %s %s frame=%llu t=%.3f"), GetNetMode() == NM_Client ? TEXT("Client") : TEXT("Server"), TEXT("MenuHUD OnFinishCountDown"), (uint64)GFrameCounter, GetWorld() ? GetWorld()->GetTimeSeconds() : -1.0); // TEMP
 	if(mHUDWidget->GetClass()->ImplementsInterface(UCounterDownMenuHUD::StaticClass()))
 	{
 		ICounterDownMenuHUD::Execute_OnFinishCountDown(mHUDWidget);
@@ -87,7 +82,6 @@ void AMenuHUD::OnFinishCountDown()
 
 void AMenuHUD::OnSetVisibilityCountDown(bool visible)
 {
-	UE_LOG(LogTemp, Warning, TEXT("[CountdownDbg] %s %s frame=%llu t=%.3f"), GetNetMode() == NM_Client ? TEXT("Client") : TEXT("Server"), TEXT("MenuHUD OnSetVisibilityCountDown"), (uint64)GFrameCounter, GetWorld() ? GetWorld()->GetTimeSeconds() : -1.0); // TEMP
 	if(mHUDWidget->GetClass()->ImplementsInterface(UCounterDownMenuHUD::StaticClass()))
 	{
 		ICounterDownMenuHUD::Execute_OnSetVisibilityCountDown(mHUDWidget, visible);
