@@ -18,6 +18,10 @@ class BATTLEROYALE_API UBattleRoyaleGameInstance : public UGameInstance
 public:
 	UEventDispatcher* GetEventDispatcher();
 
+	using Super::AddLocalPlayer;
+	// Gives local players a placeholder controller that keeps the screen black while a client joins.
+	virtual int32 AddLocalPlayer(ULocalPlayer* newPlayer, FPlatformUserId userId) override;
+
 private:	
 
 	UPROPERTY(Transient)

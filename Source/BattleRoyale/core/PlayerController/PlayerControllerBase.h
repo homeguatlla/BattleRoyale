@@ -52,6 +52,10 @@ private:
 
 	bool mIsWaitingForGameHUD = false;
 
+	// Seconds the black screen takes to fade out once the game HUD is ready (hides its first unpainted frame).
+	UPROPERTY(EditAnywhere, Category = "HUD")
+	float HUDReadyFadeOutDuration = 0.3f;
+
 	float mClientServerDelta = 0.0f; //Difference between Client and Server time.
 
 	UPROPERTY(EditAnywhere, Category = Time)

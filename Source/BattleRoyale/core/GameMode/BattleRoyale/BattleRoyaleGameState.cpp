@@ -98,7 +98,6 @@ void ABattleRoyaleGameState::CheckIfCountDownFinished()
 	if(mRemainingSeconds <= 0)
 	{
 		mWasCountdownFinishNotified = true;
-		UE_LOG(LogTemp, Warning, TEXT("[CountdownDbg] %s %s frame=%llu t=%.3f"), GetNetMode() == NM_Client ? TEXT("Client") : TEXT("Server"), TEXT("GS broadcast OnFinishCountDown"), (uint64)GFrameCounter, GetWorld() ? GetWorld()->GetTimeSeconds() : -1.0); // TEMP
 		const auto gameInstance = Cast<UBattleRoyaleGameInstance>(GetGameInstance());
 		gameInstance->GetEventDispatcher()->OnFinishCountDown.Broadcast();
 	}
@@ -106,7 +105,6 @@ void ABattleRoyaleGameState::CheckIfCountDownFinished()
 
 void ABattleRoyaleGameState::OnRep_InitialCountdownTime()
 {
-	UE_LOG(LogTemp, Warning, TEXT("[CountdownDbg] %s %s frame=%llu t=%.3f"), GetNetMode() == NM_Client ? TEXT("Client") : TEXT("Server"), TEXT("GS OnRep_InitialCountdownTime"), (uint64)GFrameCounter, GetWorld() ? GetWorld()->GetTimeSeconds() : -1.0); // TEMP
 	//Lo que tenemos que hacer es actualizar el timer en el playercontroller.
 	//Cuando se crea el player controller este pilla el gamestate y inicializa el countdowntime
 	//y el game state no tiene que actualizar nada, solo iniciar y ver cuando termina.
