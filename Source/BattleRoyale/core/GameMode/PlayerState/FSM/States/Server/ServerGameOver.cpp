@@ -14,7 +14,6 @@ namespace BRPlayerStateFSM
 
 	void ServerGameOver::OnEnter(float deltaTime)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[SpectateDbg] %s enters ServerGameOver"), *mPlayerState->GetPlayerNickName()); // TEMP
 		mPlayerState->ForceFSMStateClient(BRPlayerStateFSM::PlayerStateState::STATE_GAME_OVER_CLIENT);
 		mPlayerState->ShowStatsScreen();
 	}

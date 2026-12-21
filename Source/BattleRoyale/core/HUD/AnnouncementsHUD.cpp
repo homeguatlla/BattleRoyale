@@ -102,7 +102,6 @@ void AAnnouncementsHUD::OnPlayerDead()
 
 void AAnnouncementsHUD::OnSpectatingChanged(const FString& targetName)
 {
-	UE_LOG(LogTemp, Warning, TEXT("[SpectateDbg] AnnouncementsHUD OnSpectatingChanged %s, %d widgets"), *targetName, mHUDWidgets.Num()); // TEMP
 	for (UUserWidget* widget : mHUDWidgets)
 	{
 		if (widget && widget->GetClass()->ImplementsInterface(UAnnouncementHUD::StaticClass()))

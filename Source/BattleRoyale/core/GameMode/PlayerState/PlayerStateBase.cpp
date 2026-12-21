@@ -198,21 +198,13 @@ void APlayerStateBase::SpectateTeammateServer()
 	auto* playerController = GetPlayerController();
 	const auto* gameState = GetWorld() ? GetWorld()->GetGameState() : nullptr;
 	if (targetId == INDEX_NONE || !playerController || !gameState)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[SpectateDbg] %s SpectateTeammateServer skipped: target=%d controller=%d gameState=%d"), *GetPlayerName(), targetId, playerController != nullptr, gameState != nullptr); // TEMP
 		return;
-	}
 
 	const auto* targetPlayerStatePtr = gameState->PlayerArray.FindByPredicate([targetId](const TObjectPtr<APlayerState>& playerState) { return playerState && playerState->GetPlayerId() == targetId; });
 	const auto* targetPlayerState = targetPlayerStatePtr ? targetPlayerStatePtr->Get() : nullptr;
 	auto* targetPawn = targetPlayerState ? targetPlayerState->GetPawn() : nullptr;
 	if (!targetPawn || (targetId == mSpectateTargetId && playerController->GetViewTarget() == targetPawn))
-	{
-		if (!targetPawn)
-			UE_LOG(LogTemp, Warning, TEXT("[SpectateDbg] %s SpectateTeammateServer: target %d has no pawn"), *GetPlayerName(), targetId); // TEMP
 		return;
-	}
-	UE_LOG(LogTemp, Warning, TEXT("[SpectateDbg] %s now spectates %s (%s) cameraManager=%s"), *GetPlayerName(), *targetPlayerState->GetPlayerName(), *targetPawn->GetName(), playerController->PlayerCameraManager ? *playerController->PlayerCameraManager->GetClass()->GetName() : TEXT("none")); // TEMP
 
 	mSpectateTargetId = targetId;
 	// On the server this also sends the new view target to the owning client.
@@ -222,7 +214,6 @@ void APlayerStateBase::SpectateTeammateServer()
 
 void APlayerStateBase::ClientNotifySpectating_Implementation(const FString& targetName)
 {
-	UE_LOG(LogTemp, Warning, TEXT("[SpectateDbg] %s ClientNotifySpectating %s netMode=%d dispatcher=%d"), *GetPlayerName(), *targetName, (int32)GetNetMode(), GetEventDispatcher() != nullptr); // TEMP
 	if (auto* eventDispatcher = GetEventDispatcher())
 		eventDispatcher->OnSpectatingChanged.Broadcast(targetName);
 }

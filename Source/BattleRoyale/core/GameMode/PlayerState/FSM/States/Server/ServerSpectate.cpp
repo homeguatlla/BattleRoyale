@@ -11,7 +11,6 @@ namespace BRPlayerStateFSM
 
 	void ServerSpectate::OnEnter(float deltaTime)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[SpectateDbg] %s enters ServerSpectate"), *mPlayerState->GetPlayerNickName()); // TEMP
 		mPlayerState->SpectateTeammateServer();
 	}
 

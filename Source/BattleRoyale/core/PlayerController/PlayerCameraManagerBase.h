@@ -20,6 +20,4 @@ protected:
 private:
 	// Third-person view of the spectated pawn, pulled in when a wall is in between.
 	void ApplyChaseView(FTViewTarget& outViewTarget, const APawn* targetPawn) const;
-
-	TWeakObjectPtr<const AActor> mLastViewTargetDbg; // TEMP
 };

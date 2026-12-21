@@ -3,7 +3,7 @@
 #include "BattleRoyale/core/Utils/GameplayBlueprintFunctionLibrary.h"
 #include "CollisionQueryParams.h"
 #include "Engine/World.h"
-#include "GameFramework/Pawn.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 
 namespace
@@ -20,15 +20,11 @@ void APlayerCameraManagerBase::UpdateViewTarget(FTViewTarget& outViewTarget, flo
 {
 	Super::UpdateViewTarget(outViewTarget, deltaTime);
 
-	const auto* targetPawn = Cast<APawn>(outViewTarget.Target);
+	// Only another player's character: before the match the view target is the spectator pawn, which keeps its own camera.
+	const auto* targetCharacter = Cast<ACharacter>(outViewTarget.Target);
 	const auto* ownPawn = PCOwner ? PCOwner->GetPawn() : nullptr;
-	if (mLastViewTargetDbg.Get() != outViewTarget.Target) // TEMP
-	{
-		mLastViewTargetDbg = outViewTarget.Target;
-		UE_LOG(LogTemp, Warning, TEXT("[SpectateDbg] CameraManager %s netMode=%d viewTarget=%s ownPawn=%s chase=%d"), *GetName(), (int32)GetNetMode(), *GetNameSafe(outViewTarget.Target), *GetNameSafe(ownPawn), targetPawn && targetPawn != ownPawn);
-	}
-	if (targetPawn && targetPawn != ownPawn)
-		ApplyChaseView(outViewTarget, targetPawn);
+	if (targetCharacter && targetCharacter != ownPawn)
+		ApplyChaseView(outViewTarget, targetCharacter);
 }
 
 void APlayerCameraManagerBase::ApplyChaseView(FTViewTarget& outViewTarget, const APawn* targetPawn) const
