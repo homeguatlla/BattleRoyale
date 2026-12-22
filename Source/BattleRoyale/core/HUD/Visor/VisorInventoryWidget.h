@@ -82,7 +82,7 @@ private:
 	void AddSlot(UCanvasPanel* canvas, const FBox2D& visorRect, bool isWeapon);
 	// Bordered panel with the visor glow placed on the visor rect; returns its holder.
 	UWidget* AddPanel(UCanvasPanel* canvas, const FBox2D& visorRect, UBorder*& outPanel, UBorder*& outGlow);
-	UTextBlock* AddText(const TCHAR* fontFace, float size, const FLinearColor& colour);
+	UTextBlock* AddText(const TCHAR* fontFace, float size, const FLinearColor& colour, const FName& name = NAME_None);
 	static void PlaceInVisorRect(UWidget* widget, UCanvasPanel* canvas, const FBox2D& visorRect);
 
 	// Shrinks the text to the width it gets instead of cutting it.

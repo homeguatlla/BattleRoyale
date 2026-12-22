@@ -17,6 +17,8 @@ APickableObjectBase::APickableObjectBase()
 	PrimaryActorTick.bCanEverTick = false;
 	PrimaryActorTick.bStartWithTickEnabled = false;
 	bReplicates = true;
+	//The server simulates the fall of a dropped object, so all the clients see it land in the same place
+	SetReplicatingMovement(true);
 	
 	// Create a gun mesh component
 	Mesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("PickableObject"));

@@ -68,6 +68,7 @@ namespace
 	constexpr float INVENTORY_VISOR_DISSOLVE_REWIND_SPEED = 4.0f;
 	// Space kept under the label for the amount.
 	constexpr float INVENTORY_VISOR_DROP_LABEL_BOTTOM = 34.0f;
+	constexpr float INVENTORY_VISOR_DROP_LABEL_SIDE = 6.0f;
 
 	constexpr float INVENTORY_VISOR_INPUT_INTERVAL = 1.0f / 60.0f;
 	constexpr float INVENTORY_VISOR_DROP_HOLD_TIME = 1.0f;
@@ -373,12 +374,12 @@ void UVisorInventoryWidget::BuildTree()
 	auto* dissolveSlot = mDissolveHolder->AddChildToOverlay(mDissolve);
 	dissolveSlot->SetHorizontalAlignment(HAlign_Fill);
 	dissolveSlot->SetVerticalAlignment(VAlign_Fill);
-	mDropLabel = AddText(TEXT("ChakraPetch-Bold"), 12, visor::DANGER);
+	mDropLabel = AddText(TEXT("ChakraPetch-Bold"), 12, visor::DANGER, TEXT("DropLabel"));
 	mDropLabel->SetText(FText::FromString(TEXT("SOLTANDO")));
-	auto* labelSlot = mDissolveHolder->AddChildToOverlay(mDropLabel);
+	auto* labelSlot = mDissolveHolder->AddChildToOverlay(WrapInShrinkBox(mDropLabel));
 	labelSlot->SetHorizontalAlignment(HAlign_Center);
 	labelSlot->SetVerticalAlignment(VAlign_Bottom);
-	labelSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, INVENTORY_VISOR_DROP_LABEL_BOTTOM));
+	labelSlot->SetPadding(FMargin(INVENTORY_VISOR_DROP_LABEL_SIDE, 0.0f, INVENTORY_VISOR_DROP_LABEL_SIDE, INVENTORY_VISOR_DROP_LABEL_BOTTOM));
 	mDissolveHolder->SetVisibility(ESlateVisibility::Collapsed);
 
 	for (auto** line : { &mLeaderVertical, &mLeaderHorizontal })
@@ -519,9 +520,9 @@ UWidget* UVisorInventoryWidget::WrapInShrinkBox(UWidget* content)
 	return scaleBox;
 }
 
-UTextBlock* UVisorInventoryWidget::AddText(const TCHAR* fontFace, float size, const FLinearColor& colour)
+UTextBlock* UVisorInventoryWidget::AddText(const TCHAR* fontFace, float size, const FLinearColor& colour, const FName& name)
 {
-	auto* text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+	auto* text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), name);
 	text->SetFont(visor::Font(fontFace, size));
 	text->SetColorAndOpacity(FSlateColor(colour));
 	// Dark drop shadow: the panels are translucent and the text must read over a bright scene.
