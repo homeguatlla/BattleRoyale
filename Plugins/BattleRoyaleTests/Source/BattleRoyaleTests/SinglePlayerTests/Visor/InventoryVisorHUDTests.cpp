@@ -7,6 +7,8 @@
 #include "Components/HorizontalBox.h"
 #include "Components/TextBlock.h"
 #include "Engine/Texture2D.h"
+#include "Layout/ArrangedChildren.h"
+#include "Widgets/SWidget.h"
 
 #if WITH_EDITOR
 #include "Misc/AutomationTest.h"
@@ -35,6 +37,8 @@ namespace
 	// The drop needs the right button held 1 s.
 	constexpr float INVENTORY_HUD_TEST_EARLY_WAIT = 0.4f;
 	constexpr float INVENTORY_HUD_TEST_LATE_WAIT = 0.9f;
+	// An almost square game window (editor viewport), where the slots are at their narrowest.
+	const FVector2D INVENTORY_HUD_TEST_NARROW_WINDOW(1195.0, 1080.0);
 
 	FInventorySlotView InventoryHUDTestSlot(int32 id, const FName& name, int32 value, bool isAuto, bool isEquippable)
 	{
@@ -68,6 +72,24 @@ namespace
 		if (module)
 			module->TakeWidget();
 		return module;
+	}
+
+	// Lays out the children of the widget and finds where the target goes.
+	bool InventoryHUDTestFindGeometry(const TSharedRef<SWidget>& widget, const FGeometry& geometry, const TSharedRef<SWidget>& target, FGeometry& outGeometry)
+	{
+		if (widget == target)
+		{
+			outGeometry = geometry;
+			return true;
+		}
+		FArrangedChildren children(EVisibility::Visible);
+		widget->ArrangeChildren(geometry, children);
+		for (auto i = 0; i < children.Num(); ++i)
+		{
+			if (InventoryHUDTestFindGeometry(children[i].Widget, children[i].Geometry, target, outGeometry))
+				return true;
+		}
+		return false;
 	}
 
 	// Puts the pointer on the centre of the slot, checking the slot has a size.
@@ -241,6 +263,49 @@ bool FInventoryVisorHUDTest_When_HoldRightClickOneSecond_Then_DropRequestedForTh
 			weakModule->ReleasePointer(EKeys::RightMouseButton);
 			weakModule->OnDropRequested.Clear();
 		}
+		return true;
+	}));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryVisorHUDTest_When_DroppingInNarrowWindow_Then_DropLabelFitsInSlot,
+	"BattleRoyale.SinglePlayer.Visor.Inventory.HUD.When_DroppingInNarrowWindow_Then_DropLabelFitsInSlot",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FInventoryVisorHUDTest_When_DroppingInNarrowWindow_Then_DropLabelFitsInSlot::RunTest(const FString& Parameters)
+{
+	SUIT_TEST_GET_CHARACTER(character);
+	auto* module = InventoryHUDTestCreateModule(character);
+	if (!TestNotNull(TEXT("Module created"), module))
+		return false;
+	module->ShowInventory(InventoryHUDTestMakeView());
+	if (!InventoryHUDTestPointAtSlot(*this, module, INVENTORY_HUD_TEST_AMMO_SLOT))
+		return false;
+	module->PressPointer(EKeys::RightMouseButton);
+
+	auto weakModule = MakeWeakObjectPtr(module);
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(INVENTORY_HUD_TEST_EARLY_WAIT));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, weakModule]()
+	{
+		if (!TestTrue(TEXT("Module still valid"), weakModule.IsValid()))
+			return true;
+		const auto* label = weakModule->WidgetTree->FindWidget(TEXT("DropLabel"));
+		if (!TestNotNull(TEXT("Drop label"), label))
+			return true;
+
+		const auto root = weakModule->TakeWidget();
+		const auto slateLabel = label->GetCachedWidget().ToSharedRef();
+		root->SlatePrepass(1.0f);
+		FGeometry labelGeometry;
+		if (TestTrue(TEXT("Drop label shown"), InventoryHUDTestFindGeometry(root,
+			FGeometry::MakeRoot(INVENTORY_HUD_TEST_NARROW_WINDOW, FSlateLayoutTransform()), slateLabel, labelGeometry)))
+		{
+			const auto textWidth = static_cast<double>(slateLabel->GetDesiredSize().X * labelGeometry.Scale);
+			const auto slotWidth = weakModule->GetSlotVisorRect(INVENTORY_HUD_TEST_AMMO_SLOT).GetSize().X * INVENTORY_HUD_TEST_NARROW_WINDOW.X;
+			TestTrue(TEXT("Label has a width"), textWidth > 0.0);
+			TestTrue(*FString::Printf(TEXT("Label (%.1f) fits in the slot (%.1f)"), textWidth, slotWidth), textWidth <= slotWidth);
+		}
+		weakModule->ReleasePointer(EKeys::RightMouseButton);
 		return true;
 	}));
 	return true;
