@@ -3,6 +3,9 @@
 #include "BattleRoyale/core/HUD/Visor/VisorInventoryWidget.h"
 #include "BattleRoyale/core/Utils/GameplayBlueprintFunctionLibrary.h"
 #include "Blueprint/UserWidget.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/HorizontalBox.h"
+#include "Components/TextBlock.h"
 #include "Engine/Texture2D.h"
 
 #if WITH_EDITOR
@@ -273,6 +276,140 @@ bool FInventoryVisorHUDTest_When_CountShown_Then_UsedOverCapacity::RunTest(const
 	TestEqual(TEXT("Bag use over capacity"), module->GetCapacityText().ToString(), FString(TEXT("6/7")));
 	TestTrue(TEXT("Last item slot locked"), module->IsSlotLocked(INVENTORY_HUD_TEST_NUM_SLOTS - 1));
 	TestFalse(TEXT("Sixth item slot free"), module->IsSlotLocked(INVENTORY_HUD_TEST_NUM_SLOTS - 2));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryVisorHUDTest_When_InventoryShown_Then_CapacityFollowsItemsHeader,
+	"BattleRoyale.SinglePlayer.Visor.Inventory.HUD.When_InventoryShown_Then_CapacityFollowsItemsHeader",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FInventoryVisorHUDTest_When_InventoryShown_Then_CapacityFollowsItemsHeader::RunTest(const FString& Parameters)
+{
+	SUIT_TEST_GET_CHARACTER(character);
+	auto* module = InventoryHUDTestCreateModule(character);
+	if (!TestNotNull(TEXT("Module created"), module))
+		return false;
+
+	auto view = InventoryHUDTestMakeView();
+	view.Capacity = 7;
+	module->ShowInventory(view);
+
+	// One row: the count is laid out after the title, whatever the text and window size.
+	const auto* header = Cast<UHorizontalBox>(module->WidgetTree->FindWidget(TEXT("ItemsHeader")));
+	if (!TestNotNull(TEXT("Items header row"), header) || !TestEqual(TEXT("Title and count"), header->GetChildrenCount(), 2))
+		return false;
+	const auto* title = Cast<UTextBlock>(header->GetChildAt(0));
+	const auto* count = Cast<UTextBlock>(header->GetChildAt(1));
+	if (!TestNotNull(TEXT("Title"), title) || !TestNotNull(TEXT("Count"), count))
+		return false;
+	TestEqual(TEXT("Title first"), title->GetText().ToString(), FString(TEXT("OBJETOS")));
+	TestEqual(TEXT("Count after it"), count->GetText().ToString(), FString(TEXT("3/7")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryVisorHUDTest_When_ItemNameHasTwoWords_Then_NameWrapsWithoutEllipsis,
+	"BattleRoyale.SinglePlayer.Visor.Inventory.HUD.When_ItemNameHasTwoWords_Then_NameWrapsWithoutEllipsis",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FInventoryVisorHUDTest_When_ItemNameHasTwoWords_Then_NameWrapsWithoutEllipsis::RunTest(const FString& Parameters)
+{
+	SUIT_TEST_GET_CHARACTER(character);
+	auto* module = InventoryHUDTestCreateModule(character);
+	if (!TestNotNull(TEXT("Module created"), module))
+		return false;
+
+	auto view = InventoryHUDTestMakeView();
+	view.WeaponSlots[0].Name = TEXT("Assault Rifle");
+	view.ItemSlots[1].Name = TEXT("Energy Cell");
+	module->ShowInventory(view);
+
+	TestEqual(TEXT("Item name in two lines"), module->GetSlotDrawnNameText(INVENTORY_HUD_TEST_HEAL_SLOT).ToString(), FString(TEXT("Energy\nCell")));
+	TestEqual(TEXT("One word stays in one line"), module->GetSlotDrawnNameText(INVENTORY_HUD_TEST_AMMO_SLOT).ToString(), FString(TEXT("LightAmmo")));
+	TestEqual(TEXT("Weapon name in one line"), module->GetSlotDrawnNameText(INVENTORY_HUD_TEST_LAUNCHER_SLOT).ToString(), FString(TEXT("Assault Rifle")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryVisorHUDTest_When_WingsLaidOut_Then_SlotsInsideTheirWingWithoutOverlap,
+	"BattleRoyale.SinglePlayer.Visor.Inventory.HUD.When_WingsLaidOut_Then_SlotsInsideTheirWingWithoutOverlap",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FInventoryVisorHUDTest_When_WingsLaidOut_Then_SlotsInsideTheirWingWithoutOverlap::RunTest(const FString& Parameters)
+{
+	SUIT_TEST_GET_CHARACTER(character);
+	auto* module = InventoryHUDTestCreateModule(character);
+	if (!TestNotNull(TEXT("Module created"), module))
+		return false;
+
+	for (int32 i = 0; i < module->GetNumSlots(); ++i)
+	{
+		const auto rect = module->GetSlotVisorRect(i);
+		const auto wing = module->GetWingVisorRect(i);
+		TestTrue(*FString::Printf(TEXT("Slot %d inside its wing"), i), wing.IsInside(rect));
+		for (int32 j = i + 1; j < module->GetNumSlots(); ++j)
+			TestFalse(*FString::Printf(TEXT("Slots %d and %d overlap"), i, j), rect.Intersect(module->GetSlotVisorRect(j)));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryVisorHUDTest_When_WeaponSlotEmpty_Then_EmptyHintShown,
+	"BattleRoyale.SinglePlayer.Visor.Inventory.HUD.When_WeaponSlotEmpty_Then_EmptyHintShown",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FInventoryVisorHUDTest_When_WeaponSlotEmpty_Then_EmptyHintShown::RunTest(const FString& Parameters)
+{
+	SUIT_TEST_GET_CHARACTER(character);
+	auto* module = InventoryHUDTestCreateModule(character);
+	if (!TestNotNull(TEXT("Module created"), module))
+		return false;
+
+	module->ShowInventory(InventoryHUDTestMakeView());
+
+	TestEqual(TEXT("Empty weapon slot says so"), module->GetSlotHintText(INVENTORY_HUD_TEST_EMPTY_WEAPON_SLOT).ToString(), FString(TEXT("VAC\u00CDO")));
+	TestTrue(TEXT("No hint on a stowed weapon"), module->GetSlotHintText(INVENTORY_HUD_TEST_LAUNCHER_SLOT).IsEmpty());
+	TestTrue(TEXT("No hint on an empty item slot"), module->GetSlotHintText(INVENTORY_HUD_TEST_EMPTY_ITEM_SLOT).IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryVisorHUDTest_When_HoverSlot_Then_LeaderLinksSlotAndDetailCard,
+	"BattleRoyale.SinglePlayer.Visor.Inventory.HUD.When_HoverSlot_Then_LeaderLinksSlotAndDetailCard",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FInventoryVisorHUDTest_When_HoverSlot_Then_LeaderLinksSlotAndDetailCard::RunTest(const FString& Parameters)
+{
+	SUIT_TEST_GET_CHARACTER(character);
+	auto* module = InventoryHUDTestCreateModule(character);
+	if (!TestNotNull(TEXT("Module created"), module))
+		return false;
+
+	// Every slot full, so each one shows its card.
+	auto view = InventoryHUDTestMakeView();
+	view.WeaponSlots.Init(InventoryHUDTestSlot(INVENTORY_HUD_TEST_LAUNCHER_ID, TEXT("GrenadeLauncher"), 5, false, false), UVisorInventoryWidget::NUM_WEAPON_SLOTS);
+	view.ItemSlots.Init(InventoryHUDTestSlot(INVENTORY_HUD_TEST_AMMO_ID, TEXT("LightAmmo"), 60, true, false), UVisorInventoryWidget::NUM_ITEM_SLOTS);
+	module->ShowInventory(view);
+	TestEqual(TEXT("No leader without hover"), module->GetLeaderVisorPoints().Num(), 0);
+
+	for (int32 i = 0; i < module->GetNumSlots(); ++i)
+	{
+		if (!InventoryHUDTestPointAtSlot(*this, module, i))
+			return false;
+		const auto points = module->GetLeaderVisorPoints();
+		if (!TestEqual(*FString::Printf(TEXT("Slot %d leader points"), i), points.Num(), 3))
+			return false;
+		const auto slotRect = module->GetSlotVisorRect(i);
+		const auto cardRect = module->GetDetailVisorRect(i);
+		TestEqual(TEXT("Leaves the slot by its bottom"), points[0].Y, slotRect.Max.Y, 0.0001);
+		TestTrue(TEXT("Within the slot width"), points[0].X > slotRect.Min.X && points[0].X < slotRect.Max.X);
+		const auto cardEdge = i < UVisorInventoryWidget::NUM_WEAPON_SLOTS ? cardRect.Min.X : cardRect.Max.X;
+		TestEqual(TEXT("Reaches the card edge"), points[2].X, cardEdge, 0.0001);
+		TestTrue(TEXT("At the card height"), points[2].Y > cardRect.Min.Y && points[2].Y < cardRect.Max.Y);
+
+		// The horizontal stretch runs between the rows, not over other slots.
+		FBox2D stretch(ForceInit);
+		stretch += points[1];
+		stretch += points[2];
+		for (int32 j = 0; j < module->GetNumSlots(); ++j)
+			TestFalse(*FString::Printf(TEXT("Leader of slot %d crosses slot %d"), i, j), stretch.Intersect(module->GetSlotVisorRect(j)));
+	}
 	return true;
 }
 
