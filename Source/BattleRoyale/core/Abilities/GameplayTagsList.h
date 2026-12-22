@@ -17,6 +17,7 @@ const FName TAG_ABILITY_CONSUME("Ability.Consume");
 const FName TAG_ABILITY_EQUIP("Ability.Equip");
 
 const FName TAG_SKILL_SMOKE("Skill.Smoke");
+const FName TAG_SKILL_SHIELD_DOME("Skill.ShieldDome");
 const FName TAG_SKILL_CROSS_WALLS("Skill.CrossWalls");
 
 const FName TAG_STATE_INVULNERABLE = FName("State.Invulnerable");
