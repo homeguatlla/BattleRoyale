@@ -10,6 +10,12 @@
 #include "Components/SphereComponent.h"
 #include "Net/UnrealNetwork.h"
 
+namespace
+{
+	// "Projectile" object channel (DefaultEngine.ini).
+	constexpr auto PICKABLE_PROJECTILE_CHANNEL = ECollisionChannel::ECC_GameTraceChannel1;
+}
+
 // Sets default values
 APickableObjectBase::APickableObjectBase()
 {
@@ -186,6 +192,9 @@ void APickableObjectBase::SetEnableMeshPhysicsAndCollision(bool enable) const
 {
 	GetMesh()->SetSimulatePhysics(enable);
 	GetMesh()->SetEnableGravity(enable);
+	// A dropped object is loot, not an obstacle: shots don't push it and it doesn't cover from explosions.
+	GetMesh()->SetCollisionResponseToChannel(PICKABLE_PROJECTILE_CHANNEL, ECollisionResponse::ECR_Ignore);
+	GetMesh()->SetCollisionResponseToChannel(ECollisionChannel::ECC_Visibility, ECollisionResponse::ECR_Ignore);
 	GetMesh()->SetCollisionEnabled(enable ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 }
 
