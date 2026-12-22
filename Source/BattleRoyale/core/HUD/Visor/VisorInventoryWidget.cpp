@@ -7,10 +7,13 @@
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/ScaleBox.h"
+#include "Components/ScaleBoxSlot.h"
 #include "Components/SizeBox.h"
 #include "Engine/Texture2D.h"
 #include "Components/TextBlock.h"
@@ -41,17 +44,24 @@ namespace
 	constexpr float INVENTORY_VISOR_ITEM_WIDTH =
 		(INVENTORY_VISOR_WING_CONTENT_WIDTH - (INVENTORY_VISOR_ITEMS_PER_ROW - 1) * INVENTORY_VISOR_ITEM_GAP) / INVENTORY_VISOR_ITEMS_PER_ROW;
 	// Taller than wide: room for the tag, the name, the icon and the amount.
-	constexpr float INVENTORY_VISOR_ITEM_HEIGHT = 0.14f;
+	constexpr float INVENTORY_VISOR_ITEM_HEIGHT = 0.15f;
 	// The items start higher than the weapons: the right wing has no title.
 	constexpr float INVENTORY_VISOR_ITEMS_TOP = 0.215f;
 	constexpr float INVENTORY_VISOR_ITEM_ROW_STEP = INVENTORY_VISOR_ITEM_HEIGHT + 0.015f;
 	// Detail card: hangs from the hovered slot towards the centre, next to its wing.
-	const FVector2D INVENTORY_VISOR_DETAIL_SIZE(0.15f, 0.24f);
+	const FVector2D INVENTORY_VISOR_DETAIL_SIZE(0.15f, 0.18f);
 	constexpr float INVENTORY_VISOR_DETAIL_GAP = 0.015f;
 	const FVector2D INVENTORY_VISOR_TITLE_POSITION(INVENTORY_VISOR_LEFT, 0.185f);
 	const FVector2D INVENTORY_VISOR_WEAPONS_LABEL_POSITION(INVENTORY_VISOR_LEFT, 0.245f);
 	const FVector2D INVENTORY_VISOR_ITEMS_LABEL_POSITION(INVENTORY_VISOR_RIGHT_WING_LEFT, 0.185f);
-	const FVector2D INVENTORY_VISOR_CAPACITY_LABEL_POSITION(INVENTORY_VISOR_RIGHT_WING_LEFT + 0.05f, 0.185f);
+	// Between "OBJETOS" and the count.
+	constexpr float INVENTORY_VISOR_CAPACITY_GAP = 10.0f;
+	// Leader line: drops from the slot into the gap under its row, then runs to the card.
+	constexpr float INVENTORY_VISOR_LEADER_DROP = 0.0075f;
+	constexpr float INVENTORY_VISOR_LEADER_WIDTH = 2.0f;
+	// The card reaches at least this far below the leader line.
+	constexpr float INVENTORY_VISOR_LEADER_CARD_MARGIN = 0.015f;
+	constexpr float INVENTORY_VISOR_HINT_ALPHA = 0.45f;
 	// Item slot taken by a stowed weapon.
 	constexpr float INVENTORY_VISOR_LOCKED_ALPHA = 0.2f;
 	// Released before the drop: the dissolve rewinds this many times faster than it advanced.
@@ -204,6 +214,35 @@ FBox2D UVisorInventoryWidget::GetSlotVisorRect(int32 slotIndex) const
 	return mSlotRects.IsValidIndex(slotIndex) ? mSlotRects[slotIndex] : FBox2D(ForceInit);
 }
 
+FBox2D UVisorInventoryWidget::GetWingVisorRect(int32 slotIndex) const
+{
+	return slotIndex < NUM_WEAPON_SLOTS ? INVENTORY_VISOR_LEFT_WING_RECT : INVENTORY_VISOR_RIGHT_WING_RECT;
+}
+
+TArray<FVector2D> UVisorInventoryWidget::GetLeaderVisorPoints() const
+{
+	if (!IsDetailVisible())
+		return {};
+
+	const auto slotRect = GetSlotVisorRect(mHoveredSlot);
+	const auto cardRect = GetDetailVisorRect(mHoveredSlot);
+	const FVector2D start(slotRect.GetCenter().X, slotRect.Max.Y);
+	const FVector2D elbow(start.X, start.Y + INVENTORY_VISOR_LEADER_DROP);
+	const auto cardEdge = mHoveredSlot < NUM_WEAPON_SLOTS ? cardRect.Min.X : cardRect.Max.X;
+	return { start, elbow, FVector2D(cardEdge, elbow.Y) };
+}
+
+FText UVisorInventoryWidget::GetSlotDrawnNameText(int32 slotIndex) const
+{
+	return mSlotNames.IsValidIndex(slotIndex) ? mSlotNames[slotIndex]->GetText() : FText::GetEmpty();
+}
+
+FText UVisorInventoryWidget::GetSlotHintText(int32 slotIndex) const
+{
+	const auto* slotView = slotIndex < NUM_WEAPON_SLOTS ? GetSlotView(slotIndex) : nullptr;
+	return slotView && slotView->IsEmpty() ? FText::FromString(TEXT("VACÍO")) : FText::GetEmpty();
+}
+
 void UVisorInventoryWidget::SetPointerVisorPoint(const FVector2D& visorUV)
 {
 	SetHoveredSlot(mSlotRects.IndexOfByPredicate([&visorUV](const FBox2D& rect) { return rect.IsInside(visorUV); }));
@@ -260,8 +299,8 @@ FText UVisorInventoryWidget::GetDetailActionsText() const
 	if (!slotView)
 		return FText::GetEmpty();
 
-	const auto drop = FString(TEXT("Clic derecho (mantener) · Soltar"));
-	return FText::FromString(slotView->IsEquippable ? FString(TEXT("Clic izquierdo · Equipar\n")) + drop : drop);
+	const auto drop = FString(TEXT("Mantener clic der. · Soltar"));
+	return FText::FromString(slotView->IsEquippable ? FString(TEXT("Clic izq. · Equipar\n")) + drop : drop);
 }
 
 TSharedRef<SWidget> UVisorInventoryWidget::RebuildWidget()
@@ -311,8 +350,18 @@ void UVisorInventoryWidget::BuildTree()
 	};
 	mTitle = addLabel(TEXT("INVENTARIO"), 22, INVENTORY_VISOR_TITLE_POSITION);
 	addLabel(TEXT("ARMAS GUARDADAS"), 14, INVENTORY_VISOR_WEAPONS_LABEL_POSITION);
-	addLabel(TEXT("OBJETOS"), 14, INVENTORY_VISOR_ITEMS_LABEL_POSITION);
-	mCapacityLabel = addLabel(TEXT(""), 14, INVENTORY_VISOR_CAPACITY_LABEL_POSITION);
+
+	// One row, so the count follows the title whatever the window size.
+	auto* itemsHeader = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("ItemsHeader"));
+	auto* headerSlot = mCanvas->AddChildToCanvas(itemsHeader);
+	headerSlot->SetAnchors(FAnchors(INVENTORY_VISOR_ITEMS_LABEL_POSITION.X, INVENTORY_VISOR_ITEMS_LABEL_POSITION.Y));
+	headerSlot->SetAutoSize(true);
+	headerSlot->SetPosition(FVector2D::ZeroVector);
+	auto* itemsLabel = AddText(TEXT("ChakraPetch-Bold"), 14, visor::TEXT_SUB);
+	itemsLabel->SetText(FText::FromString(TEXT("OBJETOS")));
+	itemsHeader->AddChildToHorizontalBox(itemsLabel);
+	mCapacityLabel = AddText(TEXT("ChakraPetch-Bold"), 14, visor::TEXT_SUB);
+	itemsHeader->AddChildToHorizontalBox(mCapacityLabel)->SetPadding(FMargin(INVENTORY_VISOR_CAPACITY_GAP, 0.0f, 0.0f, 0.0f));
 
 	for (int32 i = 0; i < mSlotRects.Num(); ++i)
 		AddSlot(mCanvas, mSlotRects[i], i < NUM_WEAPON_SLOTS);
@@ -332,6 +381,14 @@ void UVisorInventoryWidget::BuildTree()
 	labelSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, INVENTORY_VISOR_DROP_LABEL_BOTTOM));
 	mDissolveHolder->SetVisibility(ESlateVisibility::Collapsed);
 
+	for (auto** line : { &mLeaderVertical, &mLeaderHorizontal })
+	{
+		*line = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+		(*line)->SetColorAndOpacity(visor::HIGHLIGHT);
+		(*line)->SetVisibility(ESlateVisibility::Collapsed);
+		mCanvas->AddChildToCanvas(*line);
+	}
+
 	mDetailPanel = AddPanel(mCanvas, GetDetailVisorRect(0), mDetail, mDetailGlow);
 	mDetail->SetPadding(FMargin(16.0f, 14.0f));
 	auto* detailBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
@@ -339,7 +396,8 @@ void UVisorInventoryWidget::BuildTree()
 	mDetailName = AddText(TEXT("ChakraPetch-Bold"), 20, visor::TEXT_MAIN);
 	mDetailSub = AddText(TEXT("ChakraPetch-Bold"), 13, visor::TEXT_SUB);
 	mDetailActions = AddText(TEXT("ChakraPetch-Bold"), 14, visor::TEXT_MAIN);
-	mDetailActions->SetAutoWrapText(true);
+	for (auto* text : { mDetailName, mDetailSub, mDetailActions })
+		text->SetAutoWrapText(true);
 	detailBox->AddChildToVerticalBox(mDetailName);
 	detailBox->AddChildToVerticalBox(mDetailSub)->SetPadding(FMargin(0.0f, 2.0f, 0.0f, 0.0f));
 	auto* spacerSlot = detailBox->AddChildToVerticalBox(WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass()));
@@ -354,8 +412,8 @@ void UVisorInventoryWidget::AddSlot(UCanvasPanel* canvas, const FBox2D& visorRec
 	UBorder* border = nullptr;
 	UBorder* glow = nullptr;
 	AddPanel(canvas, visorRect, border, glow);
-	border->SetPadding(isWeapon ? FMargin(10.0f, 8.0f) : FMargin(8.0f, 6.0f));
-	// Long names are cut with an ellipsis inside the slot, never drawn over its border.
+	border->SetPadding(isWeapon ? FMargin(10.0f, 8.0f) : FMargin(6.0f));
+	// Nothing is drawn over the border.
 	border->SetClipping(EWidgetClipping::ClipToBounds);
 	mSlotGlows.Add(glow);
 
@@ -381,13 +439,11 @@ void UVisorInventoryWidget::AddSlot(UCanvasPanel* canvas, const FBox2D& visorRec
 	auto* tag = AddText(TEXT("ChakraPetch-Bold"), 11, visor::TEXT_SUB);
 	tag->SetText(FText::FromString(TEXT("AUTO")));
 	auto* name = AddText(TEXT("ChakraPetch-Bold"), isWeapon ? 18 : 13, visor::TEXT_MAIN);
-	name->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
-	name->SetClipping(EWidgetClipping::ClipToBounds);
 	auto* value = AddText(TEXT("ChakraPetch-Bold"), isWeapon ? 32 : 24, visor::TEXT_MAIN);
 
 	auto* box = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-	box->AddChildToVerticalBox(tag);
-	box->AddChildToVerticalBox(name);
+	box->AddChildToVerticalBox(WrapInShrinkBox(tag));
+	box->AddChildToVerticalBox(WrapInShrinkBox(name));
 	if (isWeapon)
 	{
 		// Texts on the left, icon on the right under the name.
@@ -404,17 +460,26 @@ void UVisorInventoryWidget::AddSlot(UCanvasPanel* canvas, const FBox2D& visorRec
 		iconSlot->SetHorizontalAlignment(HAlign_Right);
 		iconSlot->SetVerticalAlignment(VAlign_Center);
 		iconSlot->SetPadding(FMargin(0.0f, 24.0f, 4.0f, 0.0f));
+
+		auto* hint = AddText(TEXT("ChakraPetch-Bold"), 14, visor::WithAlpha(visor::TEXT_SUB, INVENTORY_VISOR_HINT_ALPHA));
+		auto* hintSlot = overlay->AddChildToOverlay(hint);
+		hintSlot->SetHorizontalAlignment(HAlign_Center);
+		hintSlot->SetVerticalAlignment(VAlign_Center);
+		mWeaponHints.Add(hint);
 	}
 	else
 	{
-		// Name on top, icon in the middle, amount at the bottom: nothing overlaps.
+		// Name on top; icon and amount share the bottom row. The icon shrinks if the row is too narrow.
 		border->SetContent(box);
-		auto* iconSlot = box->AddChildToVerticalBox(iconSize);
+		auto* bottomRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		auto* rowSlot = box->AddChildToVerticalBox(bottomRow);
+		rowSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		rowSlot->SetVerticalAlignment(VAlign_Bottom);
+		auto* iconSlot = bottomRow->AddChildToHorizontalBox(iconSize);
 		iconSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-		iconSlot->SetHorizontalAlignment(HAlign_Center);
+		iconSlot->SetHorizontalAlignment(HAlign_Left);
 		iconSlot->SetVerticalAlignment(VAlign_Center);
-		iconSlot->SetPadding(FMargin(0.0f, 2.0f));
-		box->AddChildToVerticalBox(value)->SetHorizontalAlignment(HAlign_Right);
+		bottomRow->AddChildToHorizontalBox(value)->SetVerticalAlignment(VAlign_Bottom);
 	}
 
 	mSlotBorders.Add(border);
@@ -443,6 +508,17 @@ UWidget* UVisorInventoryWidget::AddPanel(UCanvasPanel* canvas, const FBox2D& vis
 	return overlay;
 }
 
+UWidget* UVisorInventoryWidget::WrapInShrinkBox(UWidget* content)
+{
+	auto* scaleBox = WidgetTree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass());
+	scaleBox->SetStretch(EStretch::ScaleToFit);
+	scaleBox->SetStretchDirection(EStretchDirection::DownOnly);
+	auto* contentSlot = CastChecked<UScaleBoxSlot>(scaleBox->AddChild(content));
+	contentSlot->SetHorizontalAlignment(HAlign_Left);
+	contentSlot->SetVerticalAlignment(VAlign_Top);
+	return scaleBox;
+}
+
 UTextBlock* UVisorInventoryWidget::AddText(const TCHAR* fontFace, float size, const FLinearColor& colour)
 {
 	auto* text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
@@ -468,11 +544,12 @@ FBox2D UVisorInventoryWidget::GetDetailVisorRect(int32 slotIndex) const
 {
 	const auto slotRect = GetSlotVisorRect(slotIndex);
 	const auto isLeftWing = slotIndex < NUM_WEAPON_SLOTS;
-	const auto& wingRect = isLeftWing ? INVENTORY_VISOR_LEFT_WING_RECT : INVENTORY_VISOR_RIGHT_WING_RECT;
+	const auto wingRect = GetWingVisorRect(slotIndex);
 	const auto left = isLeftWing ? wingRect.Max.X + INVENTORY_VISOR_DETAIL_GAP
 		: wingRect.Min.X - INVENTORY_VISOR_DETAIL_GAP - INVENTORY_VISOR_DETAIL_SIZE.X;
-	// Level with the slot, kept within the wing height.
-	const auto top = FMath::Clamp(slotRect.Min.Y, wingRect.Min.Y, wingRect.Max.Y - INVENTORY_VISOR_DETAIL_SIZE.Y);
+	// Level with the slot, lower on the tall weapon slots so the leader line still reaches it; kept within the wing height.
+	const auto minBottom = slotRect.Max.Y + INVENTORY_VISOR_LEADER_DROP + INVENTORY_VISOR_LEADER_CARD_MARGIN;
+	const auto top = FMath::Clamp(FMath::Max(slotRect.Min.Y, minBottom - INVENTORY_VISOR_DETAIL_SIZE.Y), wingRect.Min.Y, wingRect.Max.Y - INVENTORY_VISOR_DETAIL_SIZE.Y);
 	const FVector2D topLeft(left, top);
 	return FBox2D(topLeft, topLeft + INVENTORY_VISOR_DETAIL_SIZE);
 }
@@ -524,7 +601,14 @@ void UVisorInventoryWidget::Refresh()
 		mSlotGlows[i]->SetBrush(visor::MakeRoundedBrush(FLinearColor::Transparent,
 			visor::WithAlpha(glowColour, isEmpty ? 0.0f : isHovered || isDissolving ? INVENTORY_VISOR_HOVER_GLOW_ALPHA : INVENTORY_VISOR_GLOW_ALPHA),
 			INVENTORY_VISOR_GLOW_SPREAD, INVENTORY_VISOR_SLOT_RADIUS + INVENTORY_VISOR_GLOW_SPREAD));
-		mSlotNames[i]->SetText(GetSlotNameText(i));
+		auto drawnName = GetSlotNameText(i).ToString();
+		int32 spaceIndex = INDEX_NONE;
+		// The item slots are narrow: the second word goes below.
+		if (i >= NUM_WEAPON_SLOTS && drawnName.FindChar(TEXT(' '), spaceIndex))
+			drawnName[spaceIndex] = TEXT('\n');
+		mSlotNames[i]->SetText(FText::FromString(drawnName));
+		if (mWeaponHints.IsValidIndex(i))
+			mWeaponHints[i]->SetText(GetSlotHintText(i));
 		mSlotValues[i]->SetText(GetSlotValueText(i));
 		// The tag says AUTO on ammo, and that a stowed weapon takes the slot.
 		mSlotTags[i]->SetText(FText::FromString(isLocked ? TEXT("OCUPADO") : TEXT("AUTO")));
@@ -567,10 +651,32 @@ void UVisorInventoryWidget::Refresh()
 			INVENTORY_VISOR_GLOW_SPREAD, INVENTORY_VISOR_SLOT_RADIUS + INVENTORY_VISOR_GLOW_SPREAD));
 		mDetailName->SetText(GetDetailNameText());
 		const auto kind = mHoveredSlot < NUM_WEAPON_SLOTS ? TEXT("ARMA") : slotView.IsAuto ? TEXT("MUNICIÓN · AUTO") : TEXT("OBJETO");
-		mDetailSub->SetText(FText::FromString(FString::Printf(TEXT("%s · x%d"), kind, slotView.Value)));
+		mDetailSub->SetText(FText::FromString(FString::Printf(TEXT("%s\nx%d"), kind, slotView.Value)));
 		mDetailActions->SetText(GetDetailActionsText());
 	}
+	RefreshLeader();
 	RefreshDissolve();
+}
+
+void UVisorInventoryWidget::RefreshLeader()
+{
+	const auto points = GetLeaderVisorPoints();
+	const auto lineVisibility = points.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible;
+	mLeaderVertical->SetVisibility(lineVisibility);
+	mLeaderHorizontal->SetVisibility(lineVisibility);
+	if (points.IsEmpty())
+		return;
+
+	// Stretched along the visor by the anchors, with a fixed width across.
+	const auto& start = points[0];
+	const auto& elbow = points[1];
+	const auto& end = points[2];
+	auto* verticalSlot = CastChecked<UCanvasPanelSlot>(mLeaderVertical->Slot);
+	verticalSlot->SetAnchors(FAnchors(start.X, start.Y, start.X, elbow.Y));
+	verticalSlot->SetOffsets(FMargin(-0.5f * INVENTORY_VISOR_LEADER_WIDTH, 0.0f, INVENTORY_VISOR_LEADER_WIDTH, 0.0f));
+	auto* horizontalSlot = CastChecked<UCanvasPanelSlot>(mLeaderHorizontal->Slot);
+	horizontalSlot->SetAnchors(FAnchors(FMath::Min(elbow.X, end.X), elbow.Y, FMath::Max(elbow.X, end.X), elbow.Y));
+	horizontalSlot->SetOffsets(FMargin(0.0f, -0.5f * INVENTORY_VISOR_LEADER_WIDTH, 0.0f, INVENTORY_VISOR_LEADER_WIDTH));
 }
 
 void UVisorInventoryWidget::RefreshDissolve()

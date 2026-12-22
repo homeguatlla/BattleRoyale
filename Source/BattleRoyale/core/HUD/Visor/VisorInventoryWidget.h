@@ -47,6 +47,16 @@ public:
 	UTexture2D* GetSlotIcon(int32 slotIndex) const;
 	// Where the slot is drawn on the flat visor, in visor UV (0..1).
 	FBox2D GetSlotVisorRect(int32 slotIndex) const;
+	// The wing that holds the slot.
+	FBox2D GetWingVisorRect(int32 slotIndex) const;
+	// Where the detail card of the slot goes: next to the slot's wing, towards the centre.
+	FBox2D GetDetailVisorRect(int32 slotIndex) const;
+	// Line from the hovered slot to its detail card (start, elbow, end); empty without a card.
+	TArray<FVector2D> GetLeaderVisorPoints() const;
+	// The name as the slot draws it: two-word item names go in two lines.
+	FText GetSlotDrawnNameText(int32 slotIndex) const;
+	// What an empty weapon slot says; empty for the other slots.
+	FText GetSlotHintText(int32 slotIndex) const;
 
 	// Pointer already in visor UV (the mouse is converted with the projection while shown).
 	void SetPointerVisorPoint(const FVector2D& visorUV);
@@ -75,12 +85,14 @@ private:
 	UTextBlock* AddText(const TCHAR* fontFace, float size, const FLinearColor& colour);
 	static void PlaceInVisorRect(UWidget* widget, UCanvasPanel* canvas, const FBox2D& visorRect);
 
+	// Shrinks the text to the width it gets instead of cutting it.
+	UWidget* WrapInShrinkBox(UWidget* content);
+
 	const FInventorySlotView* GetSlotView(int32 slotIndex) const;
-	// Where the detail card of the slot goes: next to the slot's wing, towards the centre.
-	FBox2D GetDetailVisorRect(int32 slotIndex) const;
 	void SetHoveredSlot(int32 slotIndex);
 	void CancelDrop();
 	void Refresh();
+	void RefreshLeader();
 	void RefreshDissolve();
 	// Follows the hold while right click is down; rewinds fast when released early.
 	void UpdateDissolve(float deltaTime);
@@ -116,8 +128,15 @@ private:
 	TArray<TObjectPtr<UTextBlock>> mSlotValues;
 	UPROPERTY()
 	TArray<TObjectPtr<UTextBlock>> mSlotTags;
+	// Weapon slots only.
+	UPROPERTY()
+	TArray<TObjectPtr<UTextBlock>> mWeaponHints;
 	UPROPERTY()
 	TArray<TObjectPtr<UImage>> mSlotIcons;
+	UPROPERTY()
+	UImage* mLeaderVertical = nullptr;
+	UPROPERTY()
+	UImage* mLeaderHorizontal = nullptr;
 	UPROPERTY()
 	TArray<TObjectPtr<UBorder>> mSlotGlows;
 	UPROPERTY()
