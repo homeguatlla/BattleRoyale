@@ -35,8 +35,12 @@ public:
 		return FastArrayDeltaSerialize<FInventoryArrayItem, FInventoryArray>(mItems, DeltaParams, *this);
 	}*/
 
-	UPROPERTY(Replicated)
+	UPROPERTY(ReplicatedUsing=OnRep_Items)
 	TArray<UInventoryArrayItem*> mItems;
+
+private:
+	UFUNCTION()
+	void OnRep_Items();
 };
 /*
 template<>

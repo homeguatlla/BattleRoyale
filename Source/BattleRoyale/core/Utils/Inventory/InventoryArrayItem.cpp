@@ -12,6 +12,12 @@ UInventoryArrayItem::UInventoryArrayItem()
 	mID = ++Counter;
 }
 
+void UInventoryArrayItem::OnRep_InventoryItem()
+{
+	ForwardReplicated(mInventoryItem);
+	NotifyReplicated();
+}
+
 bool UInventoryArrayItem::ReplicateSubobjects(UActorChannel* Channel, FOutBunch* Bunch, FReplicationFlags* RepFlags)
 {
 	bool result = Super::ReplicateSubobjects(Channel, Bunch, RepFlags);

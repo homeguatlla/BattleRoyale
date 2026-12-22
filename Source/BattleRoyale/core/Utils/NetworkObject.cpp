@@ -12,3 +12,12 @@ bool UNetworkObject::ReplicateSubobjects(UActorChannel* Channel, FOutBunch* Bunc
 {
 	return false;
 }
+
+void UNetworkObject::ForwardReplicated(UNetworkObject* heldObject)
+{
+	if (!heldObject)
+		return;
+
+	heldObject->OnReplicatedDelegate.RemoveAll(this);
+	heldObject->OnReplicatedDelegate.AddUObject(this, &UNetworkObject::NotifyReplicated);
+}

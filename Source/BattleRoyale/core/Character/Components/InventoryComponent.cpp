@@ -114,8 +114,6 @@ void UInventoryComponent::OnDropInventoryItem(int id)
 		{
 			ServerDropItem(id);
 		}
-		
-		//TODO refresh inventory?
 	}
 }
 
@@ -632,12 +630,31 @@ void UInventoryComponent::OnRep_EquippedObject() const
 	}
 }
 
-void UInventoryComponent::OnRep_InventoryBag() const
+void UInventoryComponent::OnRep_InventoryBag()
 {
-	//This onrep won't be executed because the mInventoryBag is only owner so other clients won't receive replication
-	//If we need other clients to get informed we need to change the DOREPLIFETIME_
-	//for DOREPLIFETIME_CONDITION_NOTIFY(ThisClass, mInventoryBag, COND_OwnerOnly, REPNOTIFY_Always);
-	//this will preserve onwner only but with notification to other clients
+	//The bag is COND_OwnerOnly, so this is only executed on the client that owns the character
+	if (!mInventoryBag)
+		return;
+
+	mInventoryBag->OnReplicatedDelegate.RemoveAll(this);
+	mInventoryBag->OnReplicatedDelegate.AddUObject(this, &ThisClass::OnInventoryReplicated);
+	OnInventoryReplicated();
+}
+
+void UInventoryComponent::OnInventoryReplicated() const
+{
+	//There will be another notification when the missing items arrive
+	if (!mInventoryBag || !mInventoryBag->AreItemsReady())
+		return;
+
+	NotifyInventoryChanged();
+
+	if (mEquippedObject && IsAWeapon(mEquippedObject))
+	{
+		const TScriptInterface<IWeapon> weapon = mEquippedObject.GetObject();
+		const auto ammoType = weapon->GetAmmoType();
+		OnPickedUpOrDroppedAmmoDelegate.Broadcast(ammoType, GetTotalAmmoOfType(ammoType));
+	}
 }
 
 void UInventoryComponent::ServerDropItem_Implementation(int id)

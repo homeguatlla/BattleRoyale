@@ -91,6 +91,10 @@ private:
 	const FInventorySlotView* GetSlotView(int32 slotIndex) const;
 	void SetHoveredSlot(int32 slotIndex);
 	void CancelDrop();
+	// The hold is complete: takes the item away at once and asks for the drop.
+	void ConfirmDrop();
+	// Leaves the slots as they will be without the item: the ones after it move up.
+	void RemoveItemFromSlots(int32 itemId);
 	void Refresh();
 	void RefreshLeader();
 	void RefreshDissolve();
@@ -110,6 +114,8 @@ private:
 	int32 mLeftPressedSlot = INDEX_NONE;
 	int32 mDropSlot = INDEX_NONE;
 	FHoldToConfirm mDropHold;
+	// Drops asked for that the bag still has: on a client the server takes a moment to remove them.
+	TArray<int32> mPendingDropIds;
 	// Slot and amount (0..1) of the dissolve drawn, which can still be rewinding after a release.
 	int32 mDissolveSlot = INDEX_NONE;
 	float mDissolveProgress = 0.0f;

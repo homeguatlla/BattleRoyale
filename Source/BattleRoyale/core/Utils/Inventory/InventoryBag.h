@@ -36,6 +36,9 @@ public:
 	virtual bool IsEmpty() const override { return mInventoryArray->Num() <= 0; }
 	TSubclassOf<UUserWidget> GetItemWidgetClassByIndex(int index) const;
 
+	// On clients the items can arrive after the array that holds them.
+	bool AreItemsReady() const;
+
 	void AddReplicatedSubObject(UActorComponent* owner);
 
 	//UNetworkObject override
@@ -45,7 +48,10 @@ protected:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	
 private:
-	UPROPERTY(Replicated)
+	UFUNCTION()
+	void OnRep_InventoryArray();
+
+	UPROPERTY(ReplicatedUsing=OnRep_InventoryArray)
 	UInventoryArray* mInventoryArray;
 	
 	int mMaxItems = 5;

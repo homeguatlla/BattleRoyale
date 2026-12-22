@@ -135,6 +135,13 @@ bool UInventoryArray::ReplicateSubobjects(UActorChannel* Channel, FOutBunch* Bun
 	return result;
 }
 
+void UInventoryArray::OnRep_Items()
+{
+	for (auto* item : mItems)
+		ForwardReplicated(item);
+	NotifyReplicated();
+}
+
 void UInventoryArray::Clear()
 {
 	mItems.Empty();
