@@ -14,6 +14,8 @@ namespace
 {
 	// "Projectile" object channel (DefaultEngine.ini).
 	constexpr auto PICKABLE_PROJECTILE_CHANNEL = ECollisionChannel::ECC_GameTraceChannel1;
+	// World radius, the same for every pickable. It only finds candidates, so it must be larger than UPickupSelectorComponent::PickupReach.
+	constexpr float PICKABLE_DETECTION_RADIUS = 500.0f;
 }
 
 // Sets default values
@@ -178,7 +180,9 @@ void APickableObjectBase::OnDropped()
 
 void APickableObjectBase::EnableDetectionArea() const
 {
-	AreaSphere->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	AreaSphere->SetSphereRadius(PICKABLE_DETECTION_RADIUS / AreaSphere->GetShapeScale());
+	// Query only: with physics, such a large sphere would count for the mass of the dropped object.
+	AreaSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	AreaSphere->SetCollisionResponseToChannel(ECollisionChannel::ECC_Pawn, ECollisionResponse::ECR_Overlap);
 }
 

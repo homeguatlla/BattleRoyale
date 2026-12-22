@@ -19,6 +19,18 @@ public:
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "PickupIndicator")
 	TSubclassOf<UGameplayEffect> InitializePickupIndicatorEffect;
 
+	// Furthest distance (cm) from the character to an object that can be picked up.
+	UPROPERTY(EditAnywhere, Category = "PickupSelection", meta = (ClampMin = "0", ClampMax = "500"))
+	float PickupReach = 300.0f;
+
+	// Furthest angle (degrees) from the center of the view to an object that counts as looked at.
+	UPROPERTY(EditAnywhere, Category = "PickupSelection", meta = (ClampMin = "0", ClampMax = "180"))
+	float MaxLookAngle = 30.0f;
+
+	// Another object must be this much closer (degrees) to the center of the view to replace the selected one.
+	UPROPERTY(EditAnywhere, Category = "PickupSelection", meta = (ClampMin = "0"))
+	float SelectionMarginAngle = 4.0f;
+
 	// Sets default values for this component's properties
 	UPickupSelectorComponent();
 
@@ -33,6 +45,9 @@ public:
 private:
 	void RegisterOverlapEvents();
 	void SelectPickupObject();
+	void SetSelectedPickupObject(const TScriptInterface<IPickupObject>& pickableObject);
+	TScriptInterface<IPickupObject> FindLookedAtPickupObject() const;
+	bool IsInSight(const FVector& eyesLocation, const FVector& objectCenter, const AActor* objectActor) const;
 	
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	UFUNCTION()

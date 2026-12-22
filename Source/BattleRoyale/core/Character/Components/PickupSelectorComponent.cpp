@@ -4,7 +4,6 @@
 #include "PickupSelectorComponent.h"
 
 #include "BlueprintGameplayTagLibrary.h"
-#include "VectorTypes.h"
 #include "BattleRoyale/BattleRoyale.h"
 #include "BattleRoyale/core/Abilities/GameplayTagsList.h"
 #include "BattleRoyale/core/Character/CharacterBase.h"
@@ -13,6 +12,7 @@
 #include "BattleRoyale/core/Utils/TargetDatas/TargetDataPickupObject.h"
 #include "BattleRoyale/core/Utils/UtilsLibrary.h"
 #include "Components/CapsuleComponent.h"
+#include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
 
 // Sets default values for this component's properties
@@ -75,40 +75,62 @@ void UPickupSelectorComponent::RegisterOverlapEvents()
 
 void UPickupSelectorComponent::SelectPickupObject()
 {
-	if(mPickableObjectsCollisionList.Num() == 1)
+	SetSelectedPickupObject(FindLookedAtPickupObject());
+}
+
+void UPickupSelectorComponent::SetSelectedPickupObject(const TScriptInterface<IPickupObject>& pickableObject)
+{
+	if (mSelectedPickableObject == pickableObject)
+		return;
+
+	mSelectedPickableObject = pickableObject;
+	NotifyOrCancelSelectedPickupObject();
+}
+
+TScriptInterface<IPickupObject> UPickupSelectorComponent::FindLookedAtPickupObject() const
+{
+	const auto* pawn = Cast<APawn>(GetOwner());
+	if (!pawn)
+		return nullptr;
+
+	const auto pawnLocation = pawn->GetActorLocation();
+	const auto eyesLocation = pawn->GetPawnViewLocation();
+	// The control rotation has the camera pitch, also on the server for remote players.
+	const auto viewDirection = pawn->GetViewRotation().Vector();
+
+	TScriptInterface<IPickupObject> bestObject;
+	auto bestScore = TNumericLimits<double>::Max();
+	for (const auto& pickableObject : mPickableObjectsCollisionList)
 	{
-		if(mSelectedPickableObject != mPickableObjectsCollisionList[0])
+		const auto* objectActor = Cast<AActor>(pickableObject.GetObject());
+		if (!IsValid(objectActor))
+			continue;
+
+		const auto objectCenter = pickableObject->GetCenter();
+		if (FVector::Distance(pawnLocation, objectCenter) > PickupReach)
+			continue;
+
+		const auto objectDirection = (objectCenter - eyesLocation).GetSafeNormal();
+		const auto angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(viewDirection.Dot(objectDirection), -1.0, 1.0)));
+		if (angle > MaxLookAngle)
+			continue;
+
+		// The selected object has an advantage, so the selection doesn't flicker between two close ones.
+		const auto score = pickableObject == mSelectedPickableObject ? angle - SelectionMarginAngle : angle;
+		if (score < bestScore && IsInSight(eyesLocation, objectCenter, objectActor))
 		{
-			mSelectedPickableObject = mPickableObjectsCollisionList[0];
-			NotifyOrCancelSelectedPickupObject();
+			bestScore = score;
+			bestObject = pickableObject;
 		}
 	}
-	else if(mPickableObjectsCollisionList.Num() > 1)
-	{
-		//Order list by distance to character
-		const auto characterLocation = GetOwner()->GetActorLocation();
-		mPickableObjectsCollisionList.Sort([&characterLocation](const TScriptInterface<IPickupObject>& object1, const TScriptInterface<IPickupObject>& object2)
-		{
-			return FVector::Distance(object1->GetLocation(), characterLocation) < FVector::Distance(object2->GetLocation(), characterLocation);
-		});
-		//Order list by dot product to the camera direction
-		const auto cameraDirection = GetOwner()->GetActorForwardVector();
-		mPickableObjectsCollisionList.Sort([&characterLocation, &cameraDirection](const TScriptInterface<IPickupObject>& object1, const TScriptInterface<IPickupObject>& object2)
-		{
-			auto vectorObject1 = object1->GetLocation()-characterLocation;
-			auto vectorObject2 = object2->GetLocation()-characterLocation;
-			vectorObject1.Normalize();
-			vectorObject2.Normalize();
-			const auto dot1 = cameraDirection.Dot(vectorObject1);
-			const auto dot2 = cameraDirection.Dot(vectorObject2);
-			return dot1 > dot2;
-		});
-		if(mSelectedPickableObject != mPickableObjectsCollisionList[0])
-		{
-			mSelectedPickableObject = mPickableObjectsCollisionList[0];
-			NotifyOrCancelSelectedPickupObject();
-		}
-	}
+	return bestObject;
+}
+
+bool UPickupSelectorComponent::IsInSight(const FVector& eyesLocation, const FVector& objectCenter, const AActor* objectActor) const
+{
+	FCollisionQueryParams params(SCENE_QUERY_STAT(PickupInSight), false, GetOwner());
+	params.AddIgnoredActor(objectActor);
+	return !GetWorld()->LineTraceTestByChannel(eyesLocation, objectCenter, ECC_Visibility, params);
 }
 
 void UPickupSelectorComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -133,11 +155,14 @@ void UPickupSelectorComponent::OnCapsuleEndOverlapServer(UPrimitiveComponent* Ov
 	if(OtherActor->Implements<UPickupObject>())
 	{
 		mPickableObjectsCollisionList.Remove(OtherActor);
+		//The next object, if any, is selected on the next tick: the pickup ability hides the prompt right after this
+		if(mSelectedPickableObject.GetObject() == OtherActor)
+		{
+			SetSelectedPickupObject(nullptr);
+		}
 		if(mPickableObjectsCollisionList.IsEmpty())
 		{
 			SetComponentTickEnabled(false);
-			mSelectedPickableObject = nullptr;
-			NotifyOrCancelSelectedPickupObject();
 		}
 	}
 }
