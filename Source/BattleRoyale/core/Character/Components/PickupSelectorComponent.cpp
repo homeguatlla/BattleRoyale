@@ -9,10 +9,10 @@
 #include "BattleRoyale/core/Character/CharacterBase.h"
 #include "BattleRoyale/core/GameplayAbilitySystem/IAbilitySystemInterfaceBase.h"
 #include "BattleRoyale/core/PickableObjects/IPickupObject.h"
+#include "BattleRoyale/core/Utils/GameplayBlueprintFunctionLibrary.h"
 #include "BattleRoyale/core/Utils/TargetDatas/TargetDataPickupObject.h"
 #include "BattleRoyale/core/Utils/UtilsLibrary.h"
 #include "Components/CapsuleComponent.h"
-#include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
 
 // Sets default values for this component's properties
@@ -110,27 +110,19 @@ TScriptInterface<IPickupObject> UPickupSelectorComponent::FindLookedAtPickupObje
 		if (FVector::Distance(pawnLocation, objectCenter) > PickupReach)
 			continue;
 
-		const auto objectDirection = (objectCenter - eyesLocation).GetSafeNormal();
-		const auto angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(viewDirection.Dot(objectDirection), -1.0, 1.0)));
+		const auto angle = UGameplayBlueprintFunctionLibrary::GetViewAngle(eyesLocation, viewDirection, objectCenter);
 		if (angle > MaxLookAngle)
 			continue;
 
 		// The selected object has an advantage, so the selection doesn't flicker between two close ones.
 		const auto score = pickableObject == mSelectedPickableObject ? angle - SelectionMarginAngle : angle;
-		if (score < bestScore && IsInSight(eyesLocation, objectCenter, objectActor))
+		if (score < bestScore && UGameplayBlueprintFunctionLibrary::IsPickableInSight(*pawn, eyesLocation, *objectActor, objectCenter))
 		{
 			bestScore = score;
 			bestObject = pickableObject;
 		}
 	}
 	return bestObject;
-}
-
-bool UPickupSelectorComponent::IsInSight(const FVector& eyesLocation, const FVector& objectCenter, const AActor* objectActor) const
-{
-	FCollisionQueryParams params(SCENE_QUERY_STAT(PickupInSight), false, GetOwner());
-	params.AddIgnoredActor(objectActor);
-	return !GetWorld()->LineTraceTestByChannel(eyesLocation, objectCenter, ECC_Visibility, params);
 }
 
 void UPickupSelectorComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

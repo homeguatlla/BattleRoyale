@@ -37,6 +37,7 @@ namespace
 	// The drop needs the right button held 1 s.
 	constexpr float INVENTORY_HUD_TEST_EARLY_WAIT = 0.4f;
 	constexpr float INVENTORY_HUD_TEST_LATE_WAIT = 0.9f;
+	constexpr double INVENTORY_HUD_TEST_DROP_TIMEOUT = 5.0;
 	// An almost square game window (editor viewport), where the slots are at their narrowest.
 	const FVector2D INVENTORY_HUD_TEST_NARROW_WINDOW(1195.0, 1080.0);
 
@@ -114,16 +115,29 @@ namespace
 			return false;
 		module->PressPointer(EKeys::RightMouseButton);
 
+		auto isDropRequested = MakeShared<bool>(false);
+		module->OnDropRequested.AddLambda([isDropRequested](int32) { *isDropRequested = true; });
+		const auto timeout = FPlatformTime::Seconds() + INVENTORY_HUD_TEST_DROP_TIMEOUT;
 		auto weakModule = MakeWeakObjectPtr(module);
-		ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(INVENTORY_HUD_TEST_EARLY_WAIT + INVENTORY_HUD_TEST_LATE_WAIT));
-		ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([&test, weakModule, onDropped]()
+		ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([&test, weakModule, isDropRequested, timeout, slotIndex, onDropped]()
 		{
-			if (test.TestTrue(TEXT("Module still valid"), weakModule.IsValid()))
+			if (!test.TestTrue(TEXT("Module still valid"), weakModule.IsValid()))
+				return true;
+			if (*isDropRequested)
 			{
 				onDropped(weakModule.Get());
 				weakModule->ReleasePointer(EKeys::RightMouseButton);
+				return true;
 			}
-			return true;
+			if (!test.TestTrue(TEXT("Drop requested in time"), FPlatformTime::Seconds() < timeout))
+				return true;
+			// The module also reads the real mouse: moving it during the test takes the pointer off the slot.
+			if (weakModule->GetHoveredSlot() != slotIndex)
+			{
+				weakModule->SetPointerVisorPoint(weakModule->GetSlotVisorRect(slotIndex).GetCenter());
+				weakModule->PressPointer(EKeys::RightMouseButton);
+			}
+			return false;
 		}));
 		return true;
 	}

@@ -47,7 +47,6 @@ private:
 	void SelectPickupObject();
 	void SetSelectedPickupObject(const TScriptInterface<IPickupObject>& pickableObject);
 	TScriptInterface<IPickupObject> FindLookedAtPickupObject() const;
-	bool IsInSight(const FVector& eyesLocation, const FVector& objectCenter, const AActor* objectActor) const;
 	
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	UFUNCTION()

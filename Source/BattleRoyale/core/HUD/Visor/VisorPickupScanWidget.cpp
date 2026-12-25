@@ -2,14 +2,15 @@
 
 #include "VisorBoxMarks.h"
 #include "VisorLayer.h"
+#include "BattleRoyale/core/Character/CharacterBase.h"
 #include "BattleRoyale/core/Utils/GameplayBlueprintFunctionLibrary.h"
 #include "Blueprint/WidgetTree.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
-#include "Components/Overlay.h"
-#include "Components/OverlaySlot.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -37,6 +38,12 @@ namespace
 	// Room for the line and the card; its bottom left corner sits on the top right bracket.
 	const FVector2D SCAN_LEADER_GROUP_SIZE(340.0f, 90.0f);
 	constexpr float SCAN_CARD_RADIUS = 6.0f;
+	constexpr float SCAN_KEY_SIZE = 26.0f;
+	constexpr float SCAN_KEY_GAP = 10.0f;
+	// Extra room the right side needs for the card to come back to it, so it doesn't flicker at the limit.
+	constexpr double SCAN_CARD_SIDE_MARGIN = 40.0;
+	// Visor width before it has been laid out.
+	constexpr double SCAN_DEFAULT_VISOR_WIDTH = 1920.0;
 
 	// Marks snap in: they start bigger and close on the object.
 	constexpr float SCAN_SNAP_SCALE = 1.6f;
@@ -128,28 +135,26 @@ void UVisorPickupScanWidget::BuildTree()
 	leaderSize->SetHeightOverride(SCAN_LEADER_GROUP_SIZE.Y);
 	mLeaderSlot = mGroupCanvas->AddChildToCanvas(leaderSize);
 	mLeaderSlot->SetAutoSize(true);
-	mLeaderSlot->SetAlignment(FVector2D(0.0f, 1.0f));
 	mLeaderCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("LeaderCanvas"));
 	leaderSize->AddChild(mLeaderCanvas);
 
-	const auto lineStart = FVector2D(0.0f, SCAN_LEADER_GROUP_SIZE.Y);
-	auto* diagonal = AddLine(mLeaderCanvas, TEXT("LeaderDiagonal"), lineStart - FVector2D(0.0f, SCAN_LINE_WIDTH * 0.5f),
-		FVector2D(SCAN_LEADER_DIAGONAL * UE_SQRT_2, SCAN_LINE_WIDTH));
-	diagonal->SetRenderTransformPivot(FVector2D(0.0f, 0.5f));
-	diagonal->SetRenderTransformAngle(-45.0f);
-	const auto elbow = lineStart + FVector2D(SCAN_LEADER_DIAGONAL, -SCAN_LEADER_DIAGONAL);
-	AddLine(mLeaderCanvas, TEXT("LeaderHorizontal"), elbow - FVector2D(0.0f, SCAN_LINE_WIDTH * 0.5f), FVector2D(SCAN_LEADER_HORIZONTAL, SCAN_LINE_WIDTH));
+	mLeaderDiagonal = AddLine(mLeaderCanvas, TEXT("LeaderDiagonal"), FVector2D::ZeroVector, FVector2D(SCAN_LEADER_DIAGONAL * UE_SQRT_2, SCAN_LINE_WIDTH));
+	mLeaderHorizontal = AddLine(mLeaderCanvas, TEXT("LeaderHorizontal"), FVector2D::ZeroVector, FVector2D(SCAN_LEADER_HORIZONTAL, SCAN_LINE_WIDTH));
 
-	// ID card: title (identifying, then the name) and detail (amount).
+	// ID card: pickup key, title (identifying, then the name) and detail (amount).
 	mCard = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Card"));
-	mCard->SetPadding(FMargin(12.0f, 6.0f, 14.0f, 8.0f));
+	mCard->SetPadding(FMargin(8.0f, 6.0f, 14.0f, 8.0f));
 	auto* cardSlot = mLeaderCanvas->AddChildToCanvas(mCard);
 	cardSlot->SetAutoSize(true);
-	cardSlot->SetAlignment(FVector2D(0.0f, 0.5f));
-	cardSlot->SetPosition(elbow + FVector2D(SCAN_LEADER_HORIZONTAL, 0.0f));
 
+	auto* cardRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("CardRow"));
+	mCard->SetContent(cardRow);
+	cardRow->AddChildToHorizontalBox(MakeKeyDisc(SCAN_KEY_SIZE, mKeyText))->SetVerticalAlignment(VAlign_Center);
+	RefreshKeyText();
 	auto* cardColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("CardColumn"));
-	mCard->SetContent(cardColumn);
+	auto* columnSlot = cardRow->AddChildToHorizontalBox(cardColumn);
+	columnSlot->SetPadding(FMargin(SCAN_KEY_GAP, 0.0f, 0.0f, 0.0f));
+	columnSlot->SetVerticalAlignment(VAlign_Center);
 	mCardTitleText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("CardTitle"));
 	mCardTitleText->SetFont(visor::Font(TEXT("ChakraPetch-Bold"), 16));
 	mCardTitleText->SetColorAndOpacity(FSlateColor(visor::TEXT_MAIN));
@@ -161,6 +166,7 @@ void UVisorPickupScanWidget::BuildTree()
 
 	ApplyModeColours();
 	RefreshCardText();
+	PlaceLeader();
 	PlaceOnVisor();
 	RefreshVisibility();
 }
@@ -191,6 +197,7 @@ void UVisorPickupScanWidget::OnShowPickupPrompt_Implementation(const FPickupProm
 	mHasTarget = true;
 	mIsTrackingPickable = data.Pickable.IsValid();
 	mScanTime = 0.0f;
+	RefreshKeyText();
 	RefreshCardText();
 	UpdateTarget();
 	RefreshVisibility();
@@ -210,22 +217,6 @@ void UVisorPickupScanWidget::OnSuitModeChanged_Implementation(ESuitMode suitMode
 {
 	Super::OnSuitModeChanged_Implementation(suitMode);
 	RefreshVisibility();
-}
-
-bool UVisorPickupScanWidget::ProjectToVisor(const APlayerController& playerController, const FVector& location, FVector2D& outVisorUV) const
-{
-	int32 viewportWidth = 0;
-	int32 viewportHeight = 0;
-	playerController.GetViewportSize(viewportWidth, viewportHeight);
-	FVector2D screenPosition;
-	if (viewportWidth <= 0 || viewportHeight <= 0 || !playerController.ProjectWorldLocationToScreen(location, screenPosition))
-		return false;
-
-	const auto screenUV = FVector2D(screenPosition.X / viewportWidth, screenPosition.Y / viewportHeight);
-	// Placed where the visor projection shows it over the point (flat when not on a visor).
-	const auto* visorLayer = GetVisorLayer();
-	outVisorUV = visorLayer ? visorLayer->GetProjection().ScreenToVisor(screenUV) : screenUV;
-	return true;
 }
 
 bool UVisorPickupScanWidget::IsScanVisible() const
@@ -307,6 +298,16 @@ void UVisorPickupScanWidget::PlaceOnVisor()
 	const auto boxMin = FVector2D::Clamp(centre - halfSize, FVector2D::ZeroVector, FVector2D::UnitVector);
 	const auto boxMax = FVector2D::Clamp(centre + halfSize, FVector2D::ZeroVector, FVector2D::UnitVector);
 
+	// The room of the whole group, not of the text typed so far: the card must not jump while it types.
+	const auto visorWidth = visorSize.X > 0.0 ? visorSize.X : SCAN_DEFAULT_VISOR_WIDTH;
+	const auto roomNeeded = SCAN_LEADER_GROUP_SIZE.X + (mIsCardOnLeft ? SCAN_CARD_SIDE_MARGIN : 0.0);
+	const auto isCardOnLeft = (1.0 - boxMax.X) * visorWidth < roomNeeded && boxMin.X > 1.0 - boxMax.X;
+	if (isCardOnLeft != mIsCardOnLeft)
+	{
+		mIsCardOnLeft = isCardOnLeft;
+		PlaceLeader();
+	}
+
 	if (mDistanceSlot)
 	{
 		mDistanceSlot->SetAnchors(FAnchors(centre.X, boxMax.Y));
@@ -314,9 +315,47 @@ void UVisorPickupScanWidget::PlaceOnVisor()
 	}
 	if (mLeaderSlot)
 	{
-		mLeaderSlot->SetAnchors(FAnchors(boxMax.X, boxMin.Y));
+		mLeaderSlot->SetAnchors(FAnchors(mIsCardOnLeft ? boxMin.X : boxMax.X, boxMin.Y));
 		mLeaderSlot->SetPosition(FVector2D::ZeroVector);
 	}
+}
+
+void UVisorPickupScanWidget::PlaceLeader()
+{
+	if (!mLeaderSlot)
+		return;
+
+	// From the corner of the box: the diagonal, the horizontal and the card, away from the object.
+	const auto side = mIsCardOnLeft ? -1.0 : 1.0;
+	const auto nearSide = mIsCardOnLeft ? 1.0 : 0.0;
+	const auto start = FVector2D(SCAN_LEADER_GROUP_SIZE.X * nearSide, SCAN_LEADER_GROUP_SIZE.Y);
+	const auto elbow = start + FVector2D(SCAN_LEADER_DIAGONAL * side, -SCAN_LEADER_DIAGONAL);
+	const auto nearCentre = FVector2D(nearSide, 0.5);
+
+	mLeaderSlot->SetAlignment(FVector2D(nearSide, 1.0));
+	auto* diagonalSlot = CastChecked<UCanvasPanelSlot>(mLeaderDiagonal->Slot);
+	diagonalSlot->SetAlignment(nearCentre);
+	diagonalSlot->SetPosition(start);
+	mLeaderDiagonal->SetRenderTransformPivot(nearCentre);
+	mLeaderDiagonal->SetRenderTransformAngle(-45.0 * side);
+	auto* horizontalSlot = CastChecked<UCanvasPanelSlot>(mLeaderHorizontal->Slot);
+	horizontalSlot->SetAlignment(nearCentre);
+	horizontalSlot->SetPosition(elbow);
+	auto* cardSlot = CastChecked<UCanvasPanelSlot>(mCard->Slot);
+	cardSlot->SetAlignment(nearCentre);
+	cardSlot->SetPosition(elbow + FVector2D(SCAN_LEADER_HORIZONTAL * side, 0.0));
+}
+
+void UVisorPickupScanWidget::RefreshKeyText()
+{
+	if (mKeyText)
+		mKeyText->SetText(UGameplayBlueprintFunctionLibrary::GetInputKeyLabel(GetOwningPlayerPawn(),
+			GET_FUNCTION_NAME_CHECKED(ACharacterBase, OnInputActionPickUp), KeyLabel));
+}
+
+FText UVisorPickupScanWidget::GetKeyText() const
+{
+	return mKeyText ? mKeyText->GetText() : FText::GetEmpty();
 }
 
 void UVisorPickupScanWidget::RefreshVisibility()

@@ -58,6 +58,12 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category="Pickup")
 	static FPickupPromptData MakePickupPromptData(const TScriptInterface<IPickupObject>& pickable);
 
+	// Degrees between the view direction and the direction from the eyes to the target.
+	static double GetViewAngle(const FVector& eyesLocation, const FVector& viewDirection, const FVector& target);
+
+	// Nothing solid between the eyes of the viewer and the middle of the pickable.
+	static bool IsPickableInSight(const AActor& viewer, const FVector& eyesLocation, const AActor& pickableActor, const FVector& pickableCenter);
+
 	// The visor scans pickable objects only in normal mode: in combat it would get in the way.
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category="Pickup")
 	static bool ShouldShowPickupScan(ESuitMode suitMode, bool hasTarget);

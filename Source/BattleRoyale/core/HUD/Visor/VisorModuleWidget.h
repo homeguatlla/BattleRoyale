@@ -8,6 +8,9 @@
 #include "Widgets/Layout/Anchors.h"
 #include "VisorModuleWidget.generated.h"
 
+class USizeBox;
+class UTextBlock;
+
 class UVisorLayer;
 
 /**
@@ -66,6 +69,12 @@ protected:
 	// The suit mode changed and mAccent / mPanelFill hold its colours: repaint the widgets that use them.
 	// The tree may not be built yet: check the widgets.
 	virtual void ApplyModeColours() {}
+
+	// Light disc with the key of an action, for the widget tree of the module.
+	USizeBox* MakeKeyDisc(float size, UTextBlock*& outKeyText);
+
+	// Where the visor shows a world location, in visor UV (0..1). False when it is behind the camera.
+	bool ProjectToVisor(const APlayerController& playerController, const FVector& location, FVector2D& outVisorUV) const;
 
 	// Colours of the current suit mode. Build the tree with them.
 	FLinearColor mAccent = visor::ACCENT;

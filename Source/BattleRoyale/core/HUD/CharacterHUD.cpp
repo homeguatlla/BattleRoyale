@@ -106,6 +106,7 @@ void ACharacterHUD::BindToDelegate()
 
 		eventDispatcher->OnShowPickupPrompt.AddDynamic(this, &ThisClass::OnShowPickupPrompt);
 		eventDispatcher->OnHidePickupPrompt.AddDynamic(this, &ThisClass::OnHidePickupPrompt);
+		eventDispatcher->OnRefreshPickupMarkers.AddDynamic(this, &ThisClass::OnRefreshPickupMarkers);
 
 		eventDispatcher->OnSuitModeChanged.AddDynamic(this, &ThisClass::OnSuitModeChanged);
 
@@ -232,6 +233,14 @@ void ACharacterHUD::OnHidePickupPrompt()
 	ForEachWidgetImplementing(UPickupHUD::StaticClass(), [](UUserWidget* widget)
 	{
 		IPickupHUD::Execute_OnHidePickupPrompt(widget);
+	});
+}
+
+void ACharacterHUD::OnRefreshPickupMarkers(const TArray<FPickupMarkerData>& markers)
+{
+	ForEachWidgetImplementing(UPickupHUD::StaticClass(), [&markers](UUserWidget* widget)
+	{
+		IPickupHUD::Execute_OnRefreshPickupMarkers(widget, markers);
 	});
 }
 
