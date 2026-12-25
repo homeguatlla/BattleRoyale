@@ -4,6 +4,7 @@
 #include "BattleRoyale/core/HUD/ISuitModeHUD.h"
 #include "BattleRoyale/core/HUD/PickupPromptData.h"
 #include "BattleRoyale/core/HUD/Visor/VisorLayer.h"
+#include "BattleRoyale/core/HUD/Visor/VisorPickupPromptWidget.h"
 #include "BattleRoyale/core/HUD/Visor/VisorPickupScanWidget.h"
 #include "Blueprint/UserWidget.h"
 #include "Camera/PlayerCameraManager.h"
@@ -484,6 +485,88 @@ bool FPickupScanWidgetTest_When_PickableAttached_Then_ScanHides::RunTest(const F
 
 	TestTrue(TEXT("Scanned on the floor"), isVisibleOnTheFloor);
 	TestFalse(TEXT("Not scanned once picked up"), isVisibleInTheHand);
+	return true;
+}
+
+// Pickup key and place of the card
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPickupScanWidgetTest_When_PickableSelected_Then_ItsCardShowsTheKey,
+	"BattleRoyale.SinglePlayer.Pickup.Scan.When_PickableSelected_Then_ItsCardShowsTheKey",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FPickupScanWidgetTest_When_PickableSelected_Then_ItsCardShowsTheKey::RunTest(const FString& Parameters)
+{
+	PICKUP_SCAN_TEST_SETUP();
+	module->TakeWidget();
+
+	IPickupHUD::Execute_OnShowPickupPrompt(module, data);
+
+	const auto expectedKey = UGameplayBlueprintFunctionLibrary::GetInputKeyLabel(character,
+		GET_FUNCTION_NAME_CHECKED(ACharacterBase, OnInputActionPickUp), module->KeyLabel);
+	TestFalse(TEXT("There is a key"), expectedKey.IsEmpty());
+	TestEqual(TEXT("Key on the card"), module->GetKeyText().ToString(), expectedKey.ToString());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPickupScanWidgetTest_When_PickableNearRightEdge_Then_CardOpensToTheLeft,
+	"BattleRoyale.SinglePlayer.Pickup.Scan.When_PickableNearRightEdge_Then_CardOpensToTheLeft",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FPickupScanWidgetTest_When_PickableNearRightEdge_Then_CardOpensToTheLeft::RunTest(const FString& Parameters)
+{
+	PICKUP_SCAN_TEST_SETUP();
+	module->TakeWidget();
+
+	auto weakController = MakeWeakObjectPtr(playerController);
+	auto weakModule = MakeWeakObjectPtr(module);
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(PICKUP_SCAN_TEST_CAMERA_WAIT));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, weakController, weakModule]()
+	{
+		if (!TestTrue(TEXT("Still valid"), weakController.IsValid() && weakModule.IsValid()))
+			return true;
+		int32 viewportWidth = 0;
+		int32 viewportHeight = 0;
+		weakController->GetViewportSize(viewportWidth, viewportHeight);
+		// An object 5 m away at that fraction of the screen width.
+		const auto showAt = [&](double screenU)
+		{
+			FVector location;
+			FVector direction;
+			weakController->DeprojectScreenPositionToWorld(viewportWidth * screenU, viewportHeight * 0.5, location, direction);
+			auto targetData = PickupScanTestMakeData(weakController.Get());
+			targetData.Location = location + direction * 500.0;
+			IPickupHUD::Execute_OnShowPickupPrompt(weakModule.Get(), targetData);
+		};
+
+		showAt(0.4);
+		TestFalse(TEXT("On the right at the centre"), weakModule->IsCardOnLeft());
+		showAt(0.92);
+		TestTrue(TEXT("On the left near the right edge"), weakModule->IsCardOnLeft());
+		showAt(0.4);
+		TestFalse(TEXT("Back to the right"), weakModule->IsCardOnLeft());
+		return true;
+	}));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPickupScanWidgetTest_When_CombatMode_Then_ThePillShowsThePromptInstead,
+	"BattleRoyale.SinglePlayer.Pickup.Scan.When_CombatMode_Then_ThePillShowsThePromptInstead",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FPickupScanWidgetTest_When_CombatMode_Then_ThePillShowsThePromptInstead::RunTest(const FString& Parameters)
+{
+	PICKUP_SCAN_TEST_SETUP();
+	auto* pill = CreateWidget<UVisorPickupPromptWidget>(playerController, UVisorPickupPromptWidget::StaticClass());
+	if (!TestNotNull(TEXT("Pill"), pill))
+		return false;
+	pill->TakeWidget();
+
+	IPickupHUD::Execute_OnShowPickupPrompt(pill, data);
+	TestFalse(TEXT("No pill in normal mode: the card has the key"), pill->IsPromptVisible());
+	ISuitModeHUD::Execute_OnSuitModeChanged(pill, ESuitMode::Combat);
+	TestTrue(TEXT("Pill in combat"), pill->IsPromptVisible());
+	IPickupHUD::Execute_OnHidePickupPrompt(pill);
+	TestFalse(TEXT("No pill without object"), pill->IsPromptVisible());
 	return true;
 }
 

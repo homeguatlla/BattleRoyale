@@ -16,6 +16,7 @@
 #include "Components/MeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
 #include "BattleRoyale/core/PickableObjects/PickableObjectBase.h"
 #include "GameFramework/Actor.h"
 #include "BattleRoyale/core/HUD/Visor/VisorProjection.h"
@@ -235,6 +236,19 @@ TArray<uint8> UGameplayBlueprintFunctionLibrary::GetPickupBoxVisibleEdges(const 
 		visibleEdges.Add(mask);
 	}
 	return visibleEdges;
+}
+
+double UGameplayBlueprintFunctionLibrary::GetViewAngle(const FVector& eyesLocation, const FVector& viewDirection, const FVector& target)
+{
+	const auto cosine = viewDirection.Dot((target - eyesLocation).GetSafeNormal());
+	return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(cosine, -1.0, 1.0)));
+}
+
+bool UGameplayBlueprintFunctionLibrary::IsPickableInSight(const AActor& viewer, const FVector& eyesLocation, const AActor& pickableActor, const FVector& pickableCenter)
+{
+	FCollisionQueryParams params(SCENE_QUERY_STAT(PickupInSight), false, &viewer);
+	params.AddIgnoredActor(&pickableActor);
+	return !viewer.GetWorld()->LineTraceTestByChannel(eyesLocation, pickableCenter, ECC_Visibility, params);
 }
 
 bool UGameplayBlueprintFunctionLibrary::ShouldShowPickupScan(ESuitMode suitMode, bool hasTarget)

@@ -83,6 +83,26 @@ TSubclassOf<UUserWidget> UInventoryBag::GetItemWidgetClassByIndex(int index) con
 	return item->mInventoryItem->GetStaticData()->GetItemWidgetClass();
 }
 
+bool UInventoryBag::AreItemsReady() const
+{
+	if (!mInventoryArray)
+		return false;
+
+	auto areReady = true;
+	mInventoryArray->PerformActionForEachItem([&areReady](const UInventoryArrayItem* inventoryItem) -> bool
+	{
+		areReady = inventoryItem && inventoryItem->mInventoryItem && inventoryItem->mInventoryItem->GetStaticDataClass();
+		return !areReady;
+	});
+	return areReady;
+}
+
+void UInventoryBag::OnRep_InventoryArray()
+{
+	ForwardReplicated(mInventoryArray);
+	NotifyReplicated();
+}
+
 void UInventoryBag::AddReplicatedSubObject(UActorComponent* owner)
 {
 	PerformActionForEachItem([owner](const UInventoryArrayItem* inventoryItem)-> bool

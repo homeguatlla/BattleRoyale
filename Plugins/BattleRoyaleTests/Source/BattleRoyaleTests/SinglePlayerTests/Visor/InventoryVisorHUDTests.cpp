@@ -37,6 +37,7 @@ namespace
 	// The drop needs the right button held 1 s.
 	constexpr float INVENTORY_HUD_TEST_EARLY_WAIT = 0.4f;
 	constexpr float INVENTORY_HUD_TEST_LATE_WAIT = 0.9f;
+	constexpr double INVENTORY_HUD_TEST_DROP_TIMEOUT = 5.0;
 	// An almost square game window (editor viewport), where the slots are at their narrowest.
 	const FVector2D INVENTORY_HUD_TEST_NARROW_WINDOW(1195.0, 1080.0);
 
@@ -99,6 +100,45 @@ namespace
 		if (!test.TestTrue(*FString::Printf(TEXT("Slot %d has a size"), slotIndex), rect.bIsValid && rect.GetArea() > 0.0))
 			return false;
 		module->SetPointerVisorPoint(rect.GetCenter());
+		return true;
+	}
+
+	// Holds right click on the slot until the drop is confirmed, and calls onDropped with the button still down.
+	bool InventoryHUDTestDropSlot(FAutomationTestBase& test, const ACharacterBase* character, const FInventoryView& view, int32 slotIndex,
+		TFunction<void(UVisorInventoryWidget*)> onDropped)
+	{
+		auto* module = InventoryHUDTestCreateModule(character);
+		if (!test.TestNotNull(TEXT("Module created"), module))
+			return false;
+		module->ShowInventory(view);
+		if (!InventoryHUDTestPointAtSlot(test, module, slotIndex))
+			return false;
+		module->PressPointer(EKeys::RightMouseButton);
+
+		auto isDropRequested = MakeShared<bool>(false);
+		module->OnDropRequested.AddLambda([isDropRequested](int32) { *isDropRequested = true; });
+		const auto timeout = FPlatformTime::Seconds() + INVENTORY_HUD_TEST_DROP_TIMEOUT;
+		auto weakModule = MakeWeakObjectPtr(module);
+		ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([&test, weakModule, isDropRequested, timeout, slotIndex, onDropped]()
+		{
+			if (!test.TestTrue(TEXT("Module still valid"), weakModule.IsValid()))
+				return true;
+			if (*isDropRequested)
+			{
+				onDropped(weakModule.Get());
+				weakModule->ReleasePointer(EKeys::RightMouseButton);
+				return true;
+			}
+			if (!test.TestTrue(TEXT("Drop requested in time"), FPlatformTime::Seconds() < timeout))
+				return true;
+			// The module also reads the real mouse: moving it during the test takes the pointer off the slot.
+			if (weakModule->GetHoveredSlot() != slotIndex)
+			{
+				weakModule->SetPointerVisorPoint(weakModule->GetSlotVisorRect(slotIndex).GetCenter());
+				weakModule->PressPointer(EKeys::RightMouseButton);
+			}
+			return false;
+		}));
 		return true;
 	}
 }
@@ -266,6 +306,60 @@ bool FInventoryVisorHUDTest_When_HoldRightClickOneSecond_Then_DropRequestedForTh
 		return true;
 	}));
 	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryVisorHUDTest_When_DropSweepEnds_Then_ItemDisappearsWithoutWaitingForTheBag,
+	"BattleRoyale.SinglePlayer.Visor.Inventory.HUD.When_DropSweepEnds_Then_ItemDisappearsWithoutWaitingForTheBag",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FInventoryVisorHUDTest_When_DropSweepEnds_Then_ItemDisappearsWithoutWaitingForTheBag::RunTest(const FString& Parameters)
+{
+	SUIT_TEST_GET_CHARACTER(character);
+	// Nobody answers the drop request, as on a client before the server does.
+	return InventoryHUDTestDropSlot(*this, character, InventoryHUDTestMakeView(), INVENTORY_HUD_TEST_AMMO_SLOT, [this](UVisorInventoryWidget* module)
+	{
+		TestEqual(TEXT("The next item takes the slot"), module->GetSlotNameText(INVENTORY_HUD_TEST_AMMO_SLOT).ToString(), FString(TEXT("EnergyCell")));
+		TestTrue(TEXT("The last slot is empty"), module->GetSlotNameText(INVENTORY_HUD_TEST_HEAL_SLOT).IsEmpty());
+		const auto* dissolve = module->WidgetTree->FindWidget(TEXT("Dissolve"));
+		if (TestNotNull(TEXT("Dissolve"), dissolve))
+			TestEqual(TEXT("The sweep is not over the next item"), dissolve->GetVisibility(), ESlateVisibility::Collapsed);
+	});
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryVisorHUDTest_When_BagRefreshesBeforeTheDropArrives_Then_DroppedItemStaysHidden,
+	"BattleRoyale.SinglePlayer.Visor.Inventory.HUD.When_BagRefreshesBeforeTheDropArrives_Then_DroppedItemStaysHidden",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FInventoryVisorHUDTest_When_BagRefreshesBeforeTheDropArrives_Then_DroppedItemStaysHidden::RunTest(const FString& Parameters)
+{
+	SUIT_TEST_GET_CHARACTER(character);
+	return InventoryHUDTestDropSlot(*this, character, InventoryHUDTestMakeView(), INVENTORY_HUD_TEST_AMMO_SLOT, [this](UVisorInventoryWidget* module)
+	{
+		// The bag still has the item.
+		module->ShowInventory(InventoryHUDTestMakeView());
+		TestEqual(TEXT("Dropped item still hidden"), module->GetSlotNameText(INVENTORY_HUD_TEST_AMMO_SLOT).ToString(), FString(TEXT("EnergyCell")));
+
+		module->HideInventory();
+		module->ShowInventory(InventoryHUDTestMakeView());
+		TestEqual(TEXT("Opened again it shows the bag"), module->GetSlotNameText(INVENTORY_HUD_TEST_AMMO_SLOT).ToString(), FString(TEXT("LightAmmo")));
+	});
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryVisorHUDTest_When_WeaponDropSweepEnds_Then_ItsItemSlotIsUnlocked,
+	"BattleRoyale.SinglePlayer.Visor.Inventory.HUD.When_WeaponDropSweepEnds_Then_ItsItemSlotIsUnlocked",
+	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FInventoryVisorHUDTest_When_WeaponDropSweepEnds_Then_ItsItemSlotIsUnlocked::RunTest(const FString& Parameters)
+{
+	SUIT_TEST_GET_CHARACTER(character);
+	auto view = InventoryHUDTestMakeView();
+	view.ItemSlots.Last().IsLocked = true;
+	const auto lockedSlot = UVisorInventoryWidget::NUM_WEAPON_SLOTS + view.ItemSlots.Num() - 1;
+	return InventoryHUDTestDropSlot(*this, character, view, INVENTORY_HUD_TEST_LAUNCHER_SLOT, [this, lockedSlot](UVisorInventoryWidget* module)
+	{
+		TestTrue(TEXT("Launcher gone"), module->GetSlotNameText(INVENTORY_HUD_TEST_LAUNCHER_SLOT).IsEmpty());
+		TestFalse(TEXT("Item slot unlocked"), module->IsSlotLocked(lockedSlot));
+	});
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryVisorHUDTest_When_DroppingInNarrowWindow_Then_DropLabelFitsInSlot,

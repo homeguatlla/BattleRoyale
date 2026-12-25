@@ -31,6 +31,8 @@ public:
 	virtual int GetValue() const = 0;
 
 	virtual FVector GetLocation() const = 0;
+	// Middle of what is drawn: the location can be on a side of the mesh.
+	virtual FVector GetCenter() const { return GetLocation(); }
 	virtual FName GetPickableName() const = 0;
 	virtual void SetValue(int value) = 0;
 	virtual void SetCharacterOwner(ACharacterBase* character) = 0;

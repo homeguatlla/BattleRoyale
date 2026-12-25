@@ -34,7 +34,6 @@ UVisorPickupPromptWidget::UVisorPickupPromptWidget(const FObjectInitializer& obj
 	Alignment = FVector2D(0.0f, 0.0f);
 	Position = FVector2D(50.0f, 62.0f);
 	SetVisibility(ESlateVisibility::Collapsed);
-	SetRenderOpacity(0.0f);
 }
 
 TSharedRef<SWidget> UVisorPickupPromptWidget::RebuildWidget()
@@ -85,23 +84,8 @@ void UVisorPickupPromptWidget::BuildTree()
 	pill->SetContent(row);
 
 	// Key disc.
-	USizeBox* keySize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("KeySize"));
-	keySize->SetWidthOverride(PICKUP_KEY_SIZE);
-	keySize->SetHeightOverride(PICKUP_KEY_SIZE);
-	row->AddChildToHorizontalBox(keySize)->SetVerticalAlignment(VAlign_Center);
-
-	UBorder* keyDisc = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("KeyDisc"));
-	keyDisc->SetBrush(visor::MakeRoundedBrush(visor::TEXT_MAIN, FLinearColor::Transparent, 0.0f, PICKUP_KEY_SIZE * 0.5f));
-	keyDisc->SetPadding(FMargin(0.0f));
-	keyDisc->SetHorizontalAlignment(HAlign_Center);
-	keyDisc->SetVerticalAlignment(VAlign_Center);
-	keySize->AddChild(keyDisc);
-
-	mKeyText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Key"));
-	mKeyText->SetFont(visor::Font(TEXT("ChakraPetch-Bold"), 14));
-	mKeyText->SetColorAndOpacity(FSlateColor(visor::INK));
+	row->AddChildToHorizontalBox(MakeKeyDisc(PICKUP_KEY_SIZE, mKeyText))->SetVerticalAlignment(VAlign_Center);
 	mKeyText->SetText(KeyLabel);
-	keyDisc->SetContent(mKeyText);
 
 	// "Recoger" + object name.
 	mActionText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Action"));
@@ -121,6 +105,7 @@ void UVisorPickupPromptWidget::BuildTree()
 	objectSlot->SetVerticalAlignment(VAlign_Center);
 	objectSlot->SetPadding(FMargin(6.0f, 0.0f, 0.0f, 0.0f));
 	ApplyModeColours();
+	ApplyOpacity();
 }
 
 void UVisorPickupPromptWidget::OnShowPickupPrompt_Implementation(const FPickupPromptData& data)
@@ -136,13 +121,35 @@ void UVisorPickupPromptWidget::OnShowPickupPrompt_Implementation(const FPickupPr
 		GET_FUNCTION_NAME_CHECKED(ACharacterBase, OnInputActionPickUp), KeyLabel));
 	mActionText->SetText(ActionLabel);
 
-	SetVisibility(ESlateVisibility::HitTestInvisible);
-	FadeTo(1.0f);
+	mHasTarget = true;
+	RefreshPrompt();
 }
 
 void UVisorPickupPromptWidget::OnHidePickupPrompt_Implementation()
 {
-	FadeTo(0.0f);
+	mHasTarget = false;
+	RefreshPrompt();
+}
+
+void UVisorPickupPromptWidget::OnSuitModeChanged_Implementation(ESuitMode suitMode)
+{
+	Super::OnSuitModeChanged_Implementation(suitMode);
+	RefreshPrompt();
+}
+
+void UVisorPickupPromptWidget::RefreshPrompt()
+{
+	const auto isShown = mHasTarget && GetSuitMode() == ESuitMode::Combat;
+	if (isShown)
+		SetVisibility(ESlateVisibility::HitTestInvisible);
+	FadeTo(isShown ? 1.0f : 0.0f);
+}
+
+void UVisorPickupPromptWidget::ApplyOpacity()
+{
+	// On the contents: the opacity of the module itself follows the suit mode (UVisorModuleWidget).
+	if (WidgetTree && WidgetTree->RootWidget)
+		WidgetTree->RootWidget->SetRenderOpacity(mOpacity);
 }
 
 void UVisorPickupPromptWidget::FadeTo(float targetOpacity)
@@ -152,7 +159,7 @@ void UVisorPickupPromptWidget::FadeTo(float targetOpacity)
 	if (!world)
 	{
 		mOpacity = targetOpacity;
-		SetRenderOpacity(mOpacity);
+		ApplyOpacity();
 		return;
 	}
 	if (!world->GetTimerManager().IsTimerActive(mFadeTimer))
@@ -165,7 +172,7 @@ void UVisorPickupPromptWidget::TickFade()
 {
 	const float fadeTime = mTargetOpacity > mOpacity ? PICKUP_FADE_IN_TIME : PICKUP_FADE_OUT_TIME;
 	mOpacity = FMath::FInterpConstantTo(mOpacity, mTargetOpacity, PICKUP_TICK_RATE, 1.0f / fadeTime);
-	SetRenderOpacity(mOpacity);
+	ApplyOpacity();
 
 	if (FMath::IsNearlyEqual(mOpacity, mTargetOpacity))
 	{

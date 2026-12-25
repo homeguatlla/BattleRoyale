@@ -28,6 +28,7 @@
 #include "Components/FootstepsComponent.h"
 #include "Components/HurtComponent.h"
 #include "Components/InventoryComponent.h"
+#include "Components/PickupMarkersComponent.h"
 #include "Components/PickupSelectorComponent.h"
 #include "Components/SuitComponent.h"
 #include "GameFramework/PlayerState.h"
@@ -65,6 +66,8 @@ ACharacterBase::ACharacterBase()
 	//Create PickupSelectorComponent
 	PickupSelectorComponent = CreateDefaultSubobject<UPickupSelectorComponent>(TEXT("PickupSelectorComponent"));
 	PickupSelectorComponent->SetIsReplicated(true);
+
+	PickupMarkersComponent = CreateDefaultSubobject<UPickupMarkersComponent>(TEXT("PickupMarkersComponent"));
 
 	SuitComponent = CreateDefaultSubobject<USuitComponent>(TEXT("SuitComponent"));
 }

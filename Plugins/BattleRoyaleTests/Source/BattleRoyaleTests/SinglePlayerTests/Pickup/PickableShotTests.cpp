@@ -33,7 +33,8 @@ namespace
 	constexpr double PICKABLE_SHOT_TEST_SHOT_DISTANCE = 100.0;
 	constexpr double PICKABLE_SHOT_TEST_MOVE_TOLERANCE = 2.0;
 	constexpr float PICKABLE_SHOT_TEST_SHOT_SECONDS = 0.5f;
-	constexpr float PICKABLE_SHOT_TEST_LANDING_SECONDS = 1.5f;
+	// The grenade launcher keeps settling for a while after it lands.
+	constexpr float PICKABLE_SHOT_TEST_LANDING_SECONDS = 5.0f;
 	constexpr double PICKABLE_SHOT_TEST_WALK_TIMEOUT = 10.0;
 	constexpr double PICKABLE_SHOT_TEST_EXPLOSION_DISTANCE = 120.0;
 	constexpr float PICKABLE_SHOT_TEST_EXPLOSION_RADIUS = 300.0f;

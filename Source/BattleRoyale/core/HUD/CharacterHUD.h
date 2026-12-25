@@ -70,6 +70,8 @@ private:
 	UFUNCTION()
 	void OnHidePickupPrompt();
 	UFUNCTION()
+	void OnRefreshPickupMarkers(const TArray<FPickupMarkerData>& markers);
+	UFUNCTION()
 	void OnSuitModeChanged(ESuitMode suitMode);
 	UFUNCTION()
 	void OnRefreshSquad(const TArray<FSquadMemberData>& members);

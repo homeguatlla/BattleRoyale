@@ -21,7 +21,7 @@ public:
 	virtual bool ReplicateSubobjects(UActorChannel* Channel, FOutBunch* Bunch, FReplicationFlags* RepFlags) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	UPROPERTY(Replicated)
+	UPROPERTY(ReplicatedUsing=OnRep_InventoryItem)
 	UInventoryItemInstance* mInventoryItem = nullptr;
 	//TScriptInterface<IIInventoryItemInstance> mInventoryItem;
 	
@@ -30,8 +30,11 @@ public:
 	//Test purposes
 	void SetID(int id) { mID = id; }
 private:
+	UFUNCTION()
+	void OnRep_InventoryItem();
+
 	static int Counter;
 
-	UPROPERTY(Replicated)
+	UPROPERTY(ReplicatedUsing=OnRep_InventoryItem)
 	int mID = 0;
 };

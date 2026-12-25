@@ -130,6 +130,12 @@ void UVisorInventoryWidget::ShowInventory(const FInventoryView& view)
 		mSlots[i] = source.IsValidIndex(sourceIndex) ? source[sourceIndex] : FInventorySlotView();
 	}
 	mCapacity = view.Capacity;
+	mPendingDropIds.RemoveAll([this](int32 itemId)
+	{
+		return !mSlots.ContainsByPredicate([itemId](const FInventorySlotView& slotView) { return slotView.Id == itemId; });
+	});
+	for (const auto itemId : mPendingDropIds)
+		RemoveItemFromSlots(itemId);
 	// A refresh can take the item being dropped away.
 	if (const auto* dropView = GetSlotView(mDropSlot); !dropView || dropView->IsEmpty())
 		CancelDrop();
@@ -167,6 +173,8 @@ void UVisorInventoryWidget::HideInventory()
 	mIsShown = false;
 	SetVisibility(ESlateVisibility::Collapsed);
 	CancelDrop();
+	// Opening it again shows what the bag really has, in case a drop was refused.
+	mPendingDropIds.Reset();
 	mDissolveProgress = 0.0f;
 	mDissolveSlot = INDEX_NONE;
 	mLeftPressedSlot = INDEX_NONE;
@@ -578,6 +586,41 @@ void UVisorInventoryWidget::CancelDrop()
 	mDropSlot = INDEX_NONE;
 }
 
+void UVisorInventoryWidget::ConfirmDrop()
+{
+	const auto* slotView = GetSlotView(mDropSlot);
+	if (!slotView || slotView->IsEmpty())
+		return;
+
+	const auto itemId = slotView->Id;
+	CancelDrop();
+	mDissolveProgress = 0.0f;
+	mDissolveSlot = INDEX_NONE;
+	mPendingDropIds.Add(itemId);
+	RemoveItemFromSlots(itemId);
+	Refresh();
+	// Last: on the server the bag changes, and ShowInventory is called, inside this call.
+	OnDropRequested.Broadcast(itemId);
+}
+
+void UVisorInventoryWidget::RemoveItemFromSlots(int32 itemId)
+{
+	auto slotIndex = mSlots.IndexOfByPredicate([itemId](const FInventorySlotView& slotView) { return slotView.Id == itemId; });
+	if (slotIndex == INDEX_NONE)
+		return;
+
+	const auto isWeapon = slotIndex < NUM_WEAPON_SLOTS;
+	const auto endIndex = isWeapon ? NUM_WEAPON_SLOTS : mSlots.Num();
+	for (; slotIndex + 1 < endIndex && !mSlots[slotIndex + 1].IsEmpty(); ++slotIndex)
+		mSlots[slotIndex] = mSlots[slotIndex + 1];
+	mSlots[slotIndex] = FInventorySlotView();
+
+	// The weapon was taking the capacity of an item slot.
+	auto* lockedSlot = isWeapon ? mSlots.FindByPredicate([](const FInventorySlotView& slotView) { return slotView.IsLocked; }) : nullptr;
+	if (lockedSlot)
+		lockedSlot->IsLocked = false;
+}
+
 void UVisorInventoryWidget::Refresh()
 {
 	if (!mCanvas)
@@ -722,12 +765,8 @@ void UVisorInventoryWidget::OnInputTimer()
 
 	PollMouse();
 
-	if (mDropHold.IsHolding())
-	{
-		const auto* slotView = GetSlotView(mDropSlot);
-		if (mDropHold.Update(deltaTime) && slotView && !slotView->IsEmpty())
-			OnDropRequested.Broadcast(slotView->Id);
-	}
+	if (mDropHold.IsHolding() && mDropHold.Update(deltaTime))
+		ConfirmDrop();
 	UpdateDissolve(deltaTime);
 }
 

@@ -48,6 +48,7 @@ public:
 	virtual void SetValue(int value) override;
 	virtual void SetCharacterOwner(ACharacterBase* character) override;
 	virtual FVector GetLocation() const override { return GetActorLocation(); }
+	virtual FVector GetCenter() const override { return Mesh->Bounds.Origin; }
 	UFUNCTION(BlueprintCallable, Category="PickableObject")
 	virtual FName GetPickableName() const override;
 	

@@ -6,6 +6,7 @@
 #include "BattleRoyale/core/PickableObjects/IPickupObject.h"
 #include "Delegates/DelegateCombinations.h"
 #include "BattleRoyale/core/Character/Components/SuitMode.h"
+#include "BattleRoyale/core/HUD/PickupMarkerData.h"
 #include "BattleRoyale/core/HUD/PickupPromptData.h"
 #include "BattleRoyale/core/Team/SquadMemberData.h"
 #include "EventDispatcher.generated.h"
@@ -47,6 +48,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnToggleSkillsPanel);
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnShowPickupPrompt, const FPickupPromptData&, data);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnHidePickupPrompt);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRefreshPickupMarkers, const TArray<FPickupMarkerData>&, markers);
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSuitModeChanged, ESuitMode, suitMode);
 
@@ -152,6 +154,10 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category="Pickup")
 	FOnHidePickupPrompt OnHidePickupPrompt;
+
+	// The objects the local player sees around (UPickupMarkersComponent).
+	UPROPERTY(BlueprintAssignable, Category="Pickup")
+	FOnRefreshPickupMarkers OnRefreshPickupMarkers;
 
 	// The suit of the local player changed its mode (USuitComponent).
 	UPROPERTY(BlueprintAssignable, Category="Suit")

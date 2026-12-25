@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "PickupMarkerData.h"
 #include "PickupPromptData.h"
 #include "UObject/Interface.h"
 #include "IPickupHUD.generated.h"
@@ -23,4 +24,9 @@ public:
 	// There is nothing to pick up anymore.
 	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Pickup HUD")
 	void OnHidePickupPrompt();
+
+	// The objects the local player sees around, the closest to the crosshair first. It can include the
+	// one of the prompt.
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Pickup HUD")
+	void OnRefreshPickupMarkers(const TArray<FPickupMarkerData>& markers);
 };
