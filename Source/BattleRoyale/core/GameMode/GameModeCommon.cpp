@@ -73,6 +73,8 @@ void AGameModeCommon::OnNewKill(IIPlayerState* killerPlayerState, IIPlayerState*
 		killerPlayerState->AddKill();
 		killerPlayerState->NotifyNumKillsToSelf();
 		NotifyNewKillToAll(victimPlayerState, killerPlayerState);
+		if (victimPlayerState)
+			victimPlayerState->SetKillerNameServer(killerPlayerState->GetPlayerNickName());
 	}
 
 	if(victimPlayerState)

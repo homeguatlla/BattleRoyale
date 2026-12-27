@@ -434,3 +434,62 @@ FSquadPlayerFacts UGameplayBlueprintFunctionLibrary::MakeSquadPlayerFacts(const 
 	}
 	return facts;
 }
+
+int32 UGameplayBlueprintFunctionLibrary::GetTeamPlacement(bool didWin, int32 numOtherTeamsAlive)
+{
+	if (didWin)
+		return 1;
+	// Everyone may fall at once: a team that did not win is never first.
+	return FMath::Max(numOtherTeamsAlive, 1) + 1;
+}
+
+float UGameplayBlueprintFunctionLibrary::GetTimeAlive(float matchStartTime, const TOptional<float>& deathTime, float now)
+{
+	return FMath::Max(deathTime.Get(now) - matchStartTime, 0.0f);
+}
+
+FMatchStatsData UGameplayBlueprintFunctionLibrary::MakeMatchStats(int32 localPlayerId, const TArray<FMatchPlayerFacts>& players)
+{
+	FMatchStatsData stats;
+	const auto* localPlayer = players.FindByPredicate([localPlayerId](const FMatchPlayerFacts& player) { return player.PlayerId == localPlayerId; });
+	if (!localPlayer)
+		return stats;
+
+	auto squad = players.FilterByPredicate([localPlayer](const FMatchPlayerFacts& player) { return player.TeamId == localPlayer->TeamId; });
+	squad.Sort([localPlayerId](const FMatchPlayerFacts& a, const FMatchPlayerFacts& b)
+	{
+		const auto isLocalA = a.PlayerId == localPlayerId;
+		const auto isLocalB = b.PlayerId == localPlayerId;
+		return isLocalA != isLocalB ? isLocalA : a.PlayerId < b.PlayerId;
+	});
+
+	stats.Players.Reserve(squad.Num());
+	for (const auto& player : squad)
+	{
+		auto& row = stats.Players.AddDefaulted_GetRef();
+		row.Name = player.Name;
+		row.NumKills = player.NumKills;
+		row.DamageDealt = player.DamageDealt;
+		row.TimeAlive = player.TimeAlive;
+		row.IsLocalPlayer = player.PlayerId == localPlayerId;
+	}
+	return stats;
+}
+
+int32 UGameplayBlueprintFunctionLibrary::GetNumOtherTeamsAlive(const APlayerState* playerState)
+{
+	const auto* world = playerState ? playerState->GetWorld() : nullptr;
+	const auto* gameState = world ? world->GetGameState() : nullptr;
+	const auto* gamePlayerState = Cast<IIPlayerState>(playerState);
+	if (!gameState || !gamePlayerState)
+		return 0;
+
+	TSet<int32> teamsAlive;
+	for (const auto& otherPlayerState : gameState->PlayerArray)
+	{
+		const auto player = MakeSquadPlayerFacts(otherPlayerState.Get(), playerState);
+		if (player.Health > 0.0f && player.TeamId != gamePlayerState->GetTeamId())
+			teamsAlive.Add(player.TeamId);
+	}
+	return teamsAlive.Num();
+}

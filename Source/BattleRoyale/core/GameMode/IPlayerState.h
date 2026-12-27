@@ -44,6 +44,11 @@ public:
 
 	virtual void ShowStatsScreen() const = 0;
 	virtual void HideStatsScreen() const = 0;
+	// Server: sends the result and the stats of its team to the player, who opens the stats screen.
+	virtual void SendMatchStatsServer() = 0;
+	// Server: the player died. When it was the last one of its team, fixes the final place of the team.
+	virtual void NotifyDeathServer() = 0;
+	virtual void SetKillerNameServer(const FString& killerName) = 0;
 	
 	virtual void ShowVictoryScreen() const = 0;
 	virtual void ShowDeathScreen() const = 0;

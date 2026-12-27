@@ -16,6 +16,7 @@ namespace BRPlayerStateFSM
 	void ServerDead::OnEnter(float deltaTime)
 	{
 		mCharacter->DieServer();
+		mPlayerState->NotifyDeathServer();
 		mPlayerState->ShowDeathScreen();
 		
 		GetContext()->StartTimer(mPlayerState->GetTimeBetweenEndOfGameAndStatsScreen());

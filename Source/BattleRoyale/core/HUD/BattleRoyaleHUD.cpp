@@ -51,6 +51,7 @@ void ABattleRoyaleHUD::BeginPlay()
 		if (const auto gameInstance = Cast<UBattleRoyaleGameInstance>(UGameplayStatics::GetGameInstance(GetWorld())))
 		{
 			gameInstance->GetEventDispatcher()->OnGameStarted.AddUniqueDynamic(this, &ThisClass::OnGameStarted);
+			gameInstance->GetEventDispatcher()->OnShowMatchStats.AddUniqueDynamic(this, &ThisClass::OnShowMatchStats);
 		}
 	}
 
@@ -77,6 +78,12 @@ void ABattleRoyaleHUD::OnGameStarted()
 	{
 		mVisorLayer->SetVisibility(ESlateVisibility::HitTestInvisible);
 	}
+}
+
+void ABattleRoyaleHUD::OnShowMatchStats(const FMatchStatsData& matchStats)
+{
+	if (mVisorLayer)
+		mVisorLayer->SetVisibility(ESlateVisibility::Collapsed);
 }
 
 void ABattleRoyaleHUD::ToggleVisorHUD()

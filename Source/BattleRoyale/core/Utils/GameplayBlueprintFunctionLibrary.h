@@ -10,6 +10,7 @@
 #include "BattleRoyale/core/HUD/PickupPromptData.h"
 #include "BattleRoyale/core/HUD/Visor/VisorCombatVisibility.h"
 #include "BattleRoyale/core/Team/SquadMemberData.h"
+#include "BattleRoyale/core/Utils/Stats/MatchStatsData.h"
 #include "GameplayBlueprintFunctionLibrary.generated.h"
 
 struct FVisorProjection;
@@ -118,4 +119,16 @@ public:
 
 	// Chase camera of the spectator: armLength behind pivot along aimRotation, lifted by height, looking along aimRotation.
 	static void ComputeChaseView(const FVector& pivot, const FRotator& aimRotation, float armLength, float height, FVector& outLocation, FRotator& outRotation);
+
+	// Final place of a team: first when it won, otherwise right behind the teams still alive when it fell.
+	static int32 GetTeamPlacement(bool didWin, int32 numOtherTeamsAlive);
+
+	// Teams with someone alive in the match of playerState, without its own.
+	static int32 GetNumOtherTeamsAlive(const APlayerState* playerState);
+
+	// Seconds a player has been alive in the match: until its death, or until now when it is still alive (no deathTime).
+	static float GetTimeAlive(float matchStartTime, const TOptional<float>& deathTime, float now);
+
+	// Stats of the local player's team: the local player first, then its teammates ordered by player id.
+	static FMatchStatsData MakeMatchStats(int32 localPlayerId, const TArray<FMatchPlayerFacts>& players);
 };
