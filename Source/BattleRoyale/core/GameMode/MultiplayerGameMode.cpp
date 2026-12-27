@@ -154,6 +154,11 @@ uint8 AMultiplayerGameMode::GetFindSessionsStatus() const
 	return GetGameSession()->GetFindSessionsStatus();
 }
 
+FOnSessionRequestFailed& AMultiplayerGameMode::GetOnSessionRequestFailed()
+{
+	return GetGameSession()->OnSessionRequestFailed;
+}
+
 bool AMultiplayerGameMode::HasLobbyMap() const
 {
 	return !MultiplayerConfigurationInfo->GetLobbyMapName().IsNone();

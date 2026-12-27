@@ -27,6 +27,7 @@ void UMultiplayerSessionsSubsystem::CreateSession(int numPublicConnections, cons
 	const auto sessionInterface = GetSessionInterface();
 	if(!sessionInterface.IsValid())
 	{
+		MultiplayerOnCreateSessionComplete.Broadcast(false);
 		return;
 	}
 
@@ -51,7 +52,6 @@ void UMultiplayerSessionsSubsystem::CreateSession(int numPublicConnections, cons
 	mLastSessionSettings->bAllowJoinViaPresence = true;
 	mLastSessionSettings->bShouldAdvertise = true;
 	mLastSessionSettings->bUsesPresence = true;
-	mLastSessionSettings->BuildUniqueId = 1;
 	mLastSessionSettings->bUseLobbiesIfAvailable = true;
 	mLastSessionSettings->Set(
 		FName("MatchType"),
@@ -70,9 +70,12 @@ void UMultiplayerSessionsSubsystem::CreateSession(int numPublicConnections, cons
 
 void UMultiplayerSessionsSubsystem::FindSessions(int maxSearchResults)
 {
+	// The state of the previous search must not be read as the one of this.
+	mLastSessionSearch.Reset();
 	const auto sessionInterface = GetSessionInterface();
 	if(!sessionInterface.IsValid())
 	{
+		MultiplayerOnFindSessionsComplete.Broadcast({}, false);
 		return;
 	}
 

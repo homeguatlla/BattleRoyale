@@ -124,6 +124,7 @@ void AMultiplayerGameSession::OnCreateSessionComplete(bool wasSuccessful)
 	else
 	{
 		UE_LOG(LogTemp, Warning, TEXT("AMultiplayerGameSession::OnCreateSessionComplete not successful"));
+		OnSessionRequestFailed.Broadcast(ESessionRequestFailure::Creation);
 	}
 }
 
@@ -147,6 +148,9 @@ void AMultiplayerGameSession::OnFindSessionsComplete(const TArray<FOnlineSession
 	if(mMultiplayerSessionsSubsystem == nullptr || !wasSuccessful)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("AMultiplayerGameSession::OnFindSessionsComplete not successful"));
+		// An empty result also comes as not successful.
+		const auto isSearchDone = mMultiplayerSessionsSubsystem && GetFindSessionsStatus() == EOnlineAsyncTaskState::Done;
+		OnSessionRequestFailed.Broadcast(isSearchDone ? ESessionRequestFailure::NoMatchFound : ESessionRequestFailure::Search);
 		return;
 	}
 	
@@ -160,6 +164,7 @@ void AMultiplayerGameSession::OnFindSessionsComplete(const TArray<FOnlineSession
 			return;
 		}
 	}
+	OnSessionRequestFailed.Broadcast(ESessionRequestFailure::NoMatchFound);
 }
 
 void AMultiplayerGameSession::OnJoinSessionComplete(EOnJoinSessionCompleteResult::Type result)
@@ -170,17 +175,20 @@ void AMultiplayerGameSession::OnJoinSessionComplete(EOnJoinSessionCompleteResult
 		if(!playerController)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("AMultiplayerGameSession::OnJoinSessionComplete playercontroller null"));
+			OnSessionRequestFailed.Broadcast(ESessionRequestFailure::Join);
 			return;
 		}
 		const auto onlineSubsystem = IOnlineSubsystem::Get();
 		if(!onlineSubsystem)
 		{
+			OnSessionRequestFailed.Broadcast(ESessionRequestFailure::Join);
 			return;
 		}
 
 		const auto sessionInterface = onlineSubsystem->GetSessionInterface();
 		if(!sessionInterface.IsValid())
 		{
+			OnSessionRequestFailed.Broadcast(ESessionRequestFailure::Join);
 			return;
 		}
 		
@@ -192,6 +200,7 @@ void AMultiplayerGameSession::OnJoinSessionComplete(EOnJoinSessionCompleteResult
 	{
 		const FString resultString = FString(LexToString(result));
 		UE_LOG(LogTemp, Warning, TEXT("AMultiplayerGameSession::OnJoinSessionComplete %s"), *resultString);
+		OnSessionRequestFailed.Broadcast(ESessionRequestFailure::Join);
 	}
 }
 
