@@ -2,13 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "BattleRoyale/core/HUD/IStatsMenuHUD.h"
-#include "Blueprint/UserWidget.h"
+#include "MenuWidgetBase.h"
 #include "MatchStatsWidget.generated.h"
 
+class UArrowButtonWidget;
 class UBorder;
 class UHorizontalBox;
-class UOverlay;
-class UTextBlock;
 class UVerticalBox;
 
 /**
@@ -17,7 +16,7 @@ class UVerticalBox;
  * visor. It only paints FMatchStatsData; leaving is requested through OnBackToMenuRequested.
  */
 UCLASS()
-class BATTLEROYALE_API UMatchStatsWidget : public UUserWidget, public IStatsMenuHUD
+class BATTLEROYALE_API UMatchStatsWidget : public UMenuWidgetBase, public IStatsMenuHUD
 {
 	GENERATED_BODY()
 
@@ -40,29 +39,18 @@ public:
 	FSimpleMulticastDelegate OnBackToMenuRequested;
 
 protected:
-	virtual TSharedRef<SWidget> RebuildWidget() override;
+	virtual void BuildTree() override;
 
 private:
-	void BuildTree();
 	void BuildHeader(UVerticalBox* column);
 	void BuildPanel(UVerticalBox* column);
 	void BuildFooter(UVerticalBox* column);
-	UWidget* MakeBackToMenuButton();
-	UTextBlock* MakeText(const FString& text, const FSlateFontInfo& font, const FLinearColor& color);
 
 	void RefreshResult();
 	void RefreshRows();
 	void RefreshFooter();
 	UBorder* AddRow(const FLinearColor& fill);
 	void AddCells(UBorder* row, UWidget* nameCell, const TArray<FString>& values, const FSlateFontInfo& font, const FLinearColor& color);
-	void SetButtonColour(const FLinearColor& color);
-
-	UFUNCTION()
-	void OnButtonClicked();
-	UFUNCTION()
-	void OnButtonHovered();
-	UFUNCTION()
-	void OnButtonUnhovered();
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> mTitleText;
@@ -80,11 +68,7 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTextBlock> mWaitText;
 	UPROPERTY()
-	TObjectPtr<UWidget> mBackToMenu;
-	UPROPERTY()
-	TObjectPtr<UBorder> mButtonBody;
-	UPROPERTY()
-	TObjectPtr<UBorder> mButtonTip;
+	TObjectPtr<UArrowButtonWidget> mBackToMenu;
 
 	FMatchStatsData mStats;
 	bool mWasExitRequested = false;

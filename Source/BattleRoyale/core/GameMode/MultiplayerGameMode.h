@@ -54,6 +54,7 @@ public:
 	FString GetCurrentSessionIdStr() const override;
 	UFUNCTION(BlueprintCallable, Category="GameSession")
 	uint8 GetFindSessionsStatus() const override;
+	FOnSessionRequestFailed& GetOnSessionRequestFailed() override;
 
 	UFUNCTION(BlueprintCallable, Category="Game")
     bool HasLobbyMap() const override;

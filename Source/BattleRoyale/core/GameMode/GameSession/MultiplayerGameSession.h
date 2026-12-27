@@ -3,6 +3,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "BattleRoyale/core/GameMode/Configuration/MultiplayerConfigurationInfo.h"
+#include "BattleRoyale/core/GameMode/SessionsOnlineSubsystem/IOnlineGameSession.h"
 
 #include "GameFramework/GameSession.h"
 #include "Interfaces/OnlineSessionInterface.h"
@@ -33,6 +34,8 @@ public:
 	//TSharedPtr<class FOnlineSessionSearch> GetAvailableSessions() const { return m_Sessions; }
 
 	ULocalPlayer* GetLocalPlayer() const;
+
+	FOnSessionRequestFailed OnSessionRequestFailed;
 	
 	//Only used for functional test
 	void StartSession();

@@ -34,6 +34,17 @@ struct FOnlineSessionFindResult
 	int32 pingInMs = 0;
 };
 
+UENUM()
+enum class ESessionRequestFailure : uint8
+{
+	NoMatchFound,
+	Search,
+	Join,
+	Creation
+};
+
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnSessionRequestFailed, ESessionRequestFailure);
+
 UINTERFACE()
 class UOnlineGameSession : public UInterface
 {
@@ -55,6 +66,9 @@ public:
 	virtual bool HasCurrentSession() const = 0;
 	virtual FString GetCurrentSessionIdStr() const = 0;
 	virtual uint8 GetFindSessionsStatus() const = 0;
+
+	// A search, a join or a creation that ends well travels to another map, so only the failures are told.
+	virtual FOnSessionRequestFailed& GetOnSessionRequestFailed() = 0;
 
 	virtual bool HasLobbyMap() const = 0;
 	virtual void StartGame() = 0;

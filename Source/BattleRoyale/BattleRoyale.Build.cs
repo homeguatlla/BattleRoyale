@@ -37,6 +37,8 @@ public class BattleRoyale : ModuleRules
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
 			"AnimGraphRuntime",
+			//Project version shown in the main menu
+			"EngineSettings",
 			//Visor HUD prototype (rounded brushes, retainer, widget component)
 			"Slate",
 			"SlateCore"

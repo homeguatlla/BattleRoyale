@@ -1,11 +1,10 @@
 #include "MatchStatsWidget.h"
 
+#include "ArrowButtonWidget.h"
 #include "BattleRoyale/core/HUD/Visor/VisorStyle.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/BackgroundBlur.h"
 #include "Components/Border.h"
-#include "Components/Button.h"
-#include "Components/ButtonSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Overlay.h"
@@ -14,7 +13,6 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
-#include "Styling/SlateTypes.h"
 
 namespace
 {
@@ -29,11 +27,6 @@ namespace
 	const FMargin MATCH_STATS_CELL_PADDING(28.0f, 0.0f);
 	// Widths of name, kills, damage and time alive.
 	constexpr float MATCH_STATS_COLUMN_WEIGHTS[] = { 2.2f, 1.0f, 1.0f, 1.4f };
-
-	constexpr float MATCH_STATS_BUTTON_WIDTH = 450.0f;
-	constexpr float MATCH_STATS_BUTTON_HEIGHT = 90.0f;
-	// The arrow tip is a square turned 45 degrees behind the right edge and flattened.
-	constexpr float MATCH_STATS_BUTTON_TIP_FLATTEN = 0.68f;
 
 	const TCHAR* MATCH_STATS_FONT_BOLD = TEXT("ChakraPetch-Bold");
 	const TCHAR* MATCH_STATS_FONT_SEMIBOLD = TEXT("ChakraPetch-SemiBold");
@@ -58,15 +51,6 @@ UMatchStatsWidget::UMatchStatsWidget(const FObjectInitializer& objectInitializer
 	SetVisibility(ESlateVisibility::Collapsed);
 	// AMenuHUD gives it the keyboard focus when it opens.
 	SetIsFocusable(true);
-}
-
-TSharedRef<SWidget> UMatchStatsWidget::RebuildWidget()
-{
-	if (!WidgetTree)
-		WidgetTree = NewObject<UWidgetTree>(this, TEXT("WidgetTree"));
-	if (!WidgetTree->RootWidget)
-		BuildTree();
-	return Super::RebuildWidget();
 }
 
 void UMatchStatsWidget::BuildTree()
@@ -148,68 +132,10 @@ void UMatchStatsWidget::BuildFooter(UVerticalBox* column)
 	auto* gap = WidgetTree->ConstructWidget<USizeBox>();
 	footer->AddChildToHorizontalBox(gap)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
-	mBackToMenu = MakeBackToMenuButton();
+	mBackToMenu = WidgetTree->ConstructWidget<UArrowButtonWidget>();
+	mBackToMenu->Setup(TEXT("VOLVER AL MENÚ"), 24.0f, 30);
+	mBackToMenu->OnPressed.AddUObject(this, &ThisClass::RequestBackToMenu);
 	footer->AddChildToHorizontalBox(mBackToMenu);
-}
-
-UWidget* UMatchStatsWidget::MakeBackToMenuButton()
-{
-	auto* size = WidgetTree->ConstructWidget<USizeBox>();
-	size->SetWidthOverride(MATCH_STATS_BUTTON_WIDTH);
-	size->SetHeightOverride(MATCH_STATS_BUTTON_HEIGHT);
-	auto* layers = WidgetTree->ConstructWidget<UOverlay>();
-	size->AddChild(layers);
-
-	const auto tipSide = MATCH_STATS_BUTTON_HEIGHT / UE_SQRT_2;
-	const auto tipWidth = MATCH_STATS_BUTTON_HEIGHT * 0.5f * MATCH_STATS_BUTTON_TIP_FLATTEN;
-
-	auto* tipSize = WidgetTree->ConstructWidget<USizeBox>();
-	tipSize->SetWidthOverride(tipSide);
-	tipSize->SetHeightOverride(tipSide);
-	tipSize->SetRenderScale(FVector2D(MATCH_STATS_BUTTON_TIP_FLATTEN, 1.0));
-	mButtonTip = WidgetTree->ConstructWidget<UBorder>();
-	mButtonTip->SetRenderTransformAngle(45.0f);
-	tipSize->AddChild(mButtonTip);
-	auto* tipSlot = layers->AddChildToOverlay(tipSize);
-	tipSlot->SetHorizontalAlignment(HAlign_Right);
-	tipSlot->SetVerticalAlignment(VAlign_Center);
-	// Centred on the right edge of the body.
-	tipSlot->SetPadding(FMargin(0.0f, 0.0f, tipWidth - tipSide * 0.5f, 0.0f));
-
-	mButtonBody = WidgetTree->ConstructWidget<UBorder>();
-	mButtonBody->SetPadding(FMargin(34.0f, 0.0f));
-	mButtonBody->SetVerticalAlignment(VAlign_Center);
-	auto* label = MakeText(TEXT("VOLVER AL MENÚ"), visor::Font(MATCH_STATS_FONT_BOLD, 24.0f, 30), visor::INK);
-	label->SetShadowOffset(FVector2D::ZeroVector);
-	mButtonBody->SetContent(label);
-	auto* bodySlot = layers->AddChildToOverlay(mButtonBody);
-	bodySlot->SetHorizontalAlignment(HAlign_Fill);
-	bodySlot->SetVerticalAlignment(VAlign_Fill);
-	bodySlot->SetPadding(FMargin(0.0f, 0.0f, tipWidth, 0.0f));
-	SetButtonColour(visor::ACCENT);
-
-	// Invisible, on top of the drawn shape: only takes the mouse.
-	auto* button = WidgetTree->ConstructWidget<UButton>();
-	FButtonStyle style;
-	style.SetNormal(FSlateNoResource()).SetHovered(FSlateNoResource()).SetPressed(FSlateNoResource()).SetDisabled(FSlateNoResource());
-	button->SetStyle(style);
-	button->OnClicked.AddUniqueDynamic(this, &ThisClass::OnButtonClicked);
-	button->OnHovered.AddUniqueDynamic(this, &ThisClass::OnButtonHovered);
-	button->OnUnhovered.AddUniqueDynamic(this, &ThisClass::OnButtonUnhovered);
-	auto* buttonSlot = layers->AddChildToOverlay(button);
-	buttonSlot->SetHorizontalAlignment(HAlign_Fill);
-	buttonSlot->SetVerticalAlignment(VAlign_Fill);
-	return size;
-}
-
-UTextBlock* UMatchStatsWidget::MakeText(const FString& text, const FSlateFontInfo& font, const FLinearColor& color)
-{
-	auto* textBlock = WidgetTree->ConstructWidget<UTextBlock>();
-	textBlock->SetText(FText::FromString(text));
-	textBlock->SetFont(font);
-	textBlock->SetColorAndOpacity(FSlateColor(color));
-	textBlock->SetShadowOffset(FVector2D(0.0, 1.0));
-	return textBlock;
 }
 
 void UMatchStatsWidget::OnShowMatchStats_Implementation(const FMatchStatsData& matchStats)
@@ -383,25 +309,4 @@ bool UMatchStatsWidget::IsTeamTotalShown() const
 bool UMatchStatsWidget::IsBackToMenuShown() const
 {
 	return mBackToMenu && mBackToMenu->GetVisibility() == ESlateVisibility::Visible;
-}
-
-void UMatchStatsWidget::SetButtonColour(const FLinearColor& color)
-{
-	mButtonBody->SetBrushColor(color);
-	mButtonTip->SetBrushColor(color);
-}
-
-void UMatchStatsWidget::OnButtonClicked()
-{
-	RequestBackToMenu();
-}
-
-void UMatchStatsWidget::OnButtonHovered()
-{
-	SetButtonColour(FLinearColor::White);
-}
-
-void UMatchStatsWidget::OnButtonUnhovered()
-{
-	SetButtonColour(visor::ACCENT);
 }

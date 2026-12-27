@@ -3,6 +3,7 @@
 
 #include "BattleRoyale/BattleRoyaleGameInstance.h"
 #include "BattleRoyale/core/GameMode/PlayerState/PlayerStateBase.h"
+#include "GameFramework/GameModeBase.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/HUD.h"
 #include "Camera/PlayerCameraManager.h"
@@ -52,6 +53,9 @@ void APlayerControllerBase::ReceivedPlayer()
 	if(!IsLocalController())
 		return;
 
+	// The viewport outlives the map: the UI only mode of the menus would leave the next one without input.
+	SetInputMode(FInputModeGameOnly());
+
 	ServerRequestServerTime(GetWorld()->GetTimeSeconds());
 
 	// Until the game HUD has created its widgets nothing covers the map: hide it so clients don't see it
@@ -65,9 +69,17 @@ void APlayerControllerBase::ReceivedPlayer()
 
 bool APlayerControllerBase::IsGameHUDReady() const
 {
+	const auto* gameState = GetWorld()->GetGameState();
+	const auto* gameMode = gameState ? gameState->GetDefaultGameMode() : nullptr;
+	if(!gameMode)
+		return false;
+	// Nothing to wait for, e.g. in the lobby.
+	if(!gameMode->HUDClass)
+		return true;
+
 	// Clients get a placeholder AHUD (SpawnDefaultHUD) until ClientSetHUD arrives, and the game HUD
 	// creates its widgets in BeginPlay, which on clients waits until the GameState has replicated.
-	return MyHUD && MyHUD->GetClass() != AHUD::StaticClass() && MyHUD->HasActorBegunPlay();
+	return MyHUD && MyHUD->IsA(gameMode->HUDClass) && MyHUD->HasActorBegunPlay();
 }
 
 void APlayerControllerBase::StopFadeWhenGameHUDIsReady()
