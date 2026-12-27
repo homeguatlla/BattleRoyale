@@ -96,6 +96,9 @@ private:
 	// The visor boots when the match starts: before that (lobby, countdown) there is no HUD on it.
 	UFUNCTION()
 	void OnGameStarted();
+	// The stats screen is a menu, outside the helmet: the visor (and its death or victory band) goes away.
+	UFUNCTION()
+	void OnShowMatchStats(const FMatchStatsData& matchStats);
 
 	template<class THUDClass, typename... TArgs>
 	THUDClass* CreateHUD(TArray<TSubclassOf<UUserWidget>> widgetClasses, TArgs&&... extraArgs);

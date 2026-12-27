@@ -16,5 +16,6 @@ namespace BRPlayerStateFSM
 	{
 		mPlayerState->ForceFSMStateClient(BRPlayerStateFSM::PlayerStateState::STATE_GAME_OVER_CLIENT);
 		mPlayerState->ShowStatsScreen();
+		mPlayerState->SendMatchStatsServer();
 	}
 };

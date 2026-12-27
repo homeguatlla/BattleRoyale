@@ -130,6 +130,8 @@ namespace BattleRoyale
 				const auto victory = std::make_shared<BRPlayerStateFSM::ServerVictory>();
 				const auto gameOver = std::make_shared<BRPlayerStateFSM::ServerGameOver>();
 				const auto spectate = std::make_shared<BRPlayerStateFSM::ServerSpectate>();
+				// The host leaves like a client does: only its own player state gets the interaction.
+				const auto restart = std::make_shared<BRPlayerStateFSM::ClientRestart>();
 					
 				// Dead: after the death screen time, spectate a living teammate, or the team is out (stats screen).
 				// A dead player whose team wins still gets the victory.
@@ -139,6 +141,7 @@ namespace BattleRoyale
 							  .WithState(victory)
 							  .WithState(gameOver)
 							  .WithState(spectate)
+							  .WithState(restart)
 							  .WithTransition(std::make_unique<BRPlayerStateFSM::EnterGameLoop>(init, gameLoop))
 							  .WithTransition(std::make_unique<BRPlayerStateFSM::EnterDead>(gameLoop, dead))
 							  .WithTransition(std::make_unique<BRPlayerStateFSM::EnterVictory>(gameLoop, victory))
@@ -148,6 +151,7 @@ namespace BattleRoyale
 							  .WithTransition(std::make_unique<BRPlayerStateFSM::ServerEnterTeamEliminated>(dead, gameOver))
 							  .WithTransition(std::make_unique<BRPlayerStateFSM::ServerEnterTeamEliminated>(spectate, gameOver))
 							  .WithTransition(std::make_unique<BRPlayerStateFSM::ServerEnterGameOver>(victory, gameOver))
+							  .WithTransition(std::make_unique<BRPlayerStateFSM::EnterRestart>(gameOver, restart))
 							  .WithInitialState(init->GetID())
 							  .Build(context);
 			}

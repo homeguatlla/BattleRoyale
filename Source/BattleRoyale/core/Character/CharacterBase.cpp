@@ -22,6 +22,7 @@
 #include "BattleRoyale/core/Attributes/AttributeSetSpeed.h"
 #include "BattleRoyale/core/GameMode/IGameMode.h"
 #include "BattleRoyale/core/GameMode/BattleRoyale/BattleRoyaleGameMode.h"
+#include "BattleRoyale/core/GameMode/PlayerState/PlayerStateBase.h"
 #include "BattleRoyale/core/GameplayAbilitySystem/IAbilitySystemInterfaceBase.h"
 #include "Components/CombatComponent.h"
 #include "Components/EnhancedInputComponentBase.h"
@@ -140,8 +141,21 @@ void ACharacterBase::InitializeGAS()
 		{
 			//Otherwise gameplay effects won't work
 			InitializeAttributes();
+			ListenToDamageServer();
 		}
 	}
+}
+
+void ACharacterBase::ListenToDamageServer()
+{
+	// Possessed again: listen once.
+	HurtComponent->OnDamaged.RemoveAll(this);
+	HurtComponent->OnDamaged.AddWeakLambda(this, [this](float amount, AActor* instigator)
+	{
+		auto* causerPlayerState = Cast<APlayerStateBase>(instigator);
+		if (causerPlayerState && causerPlayerState != GetPlayerState())
+			causerPlayerState->AddDamageDealtServer(amount);
+	});
 }
 
 void ACharacterBase::InitializeAttributes() const

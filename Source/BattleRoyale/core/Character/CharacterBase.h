@@ -339,6 +339,8 @@ private:
 	
 	void InitializeGAS();
 	void InitializeAttributes() const;
+	// Server: the damage received counts for the stats of whoever caused it.
+	void ListenToDamageServer();
 	//void OnHealthChanged(const FOnAttributeChangeData& OnAttributeChangeData) const;
 	void BindAbilityActivationToInputComponent() const;
 	void GiveAbilitiesAndSkillsServer();

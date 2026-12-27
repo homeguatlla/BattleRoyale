@@ -6,10 +6,11 @@
 #include "BattleRoyale/core/Attributes/AttributeSetHealth.h"
 #include "BattleRoyale/core/Character/ICharacter.h"
 #include "BattleRoyale/core/GameMode/GameModeCommon.h"
+#include "BattleRoyale/core/GameMode/IMultiplayerGameState.h"
 #include "BattleRoyale/core/GameMode/MultiplayerGameMode.h"
 #include "BattleRoyale/core/Utils/FSM/StatesMachineFactory.h"
 #include "BattleRoyale/core/Utils/GameplayBlueprintFunctionLibrary.h"
-#include "GameFramework/GameStateBase.h"
+#include "GameFramework/GameState.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 
@@ -164,6 +165,8 @@ void APlayerStateBase::NotifyGameOverServer(bool hasMatchEnded, bool isWinner)
 	if(hasMatchEnded)
 	{
 		//TODO enter spectator mode	
+		StopTimeAliveServer();
+		ClientNotifyMatchEnded();
 	}
 	ClientNotifyGameOver(isWinner);
 }
@@ -229,6 +232,14 @@ void APlayerStateBase::ShowDeathScreen() const
 
 void APlayerStateBase::OnGameStartedServer()
 {
+	mMatchStartTime = GetWorld()->GetTimeSeconds();
+	mTimeAliveEnd.Reset();
+	mDamageDealt = 0.0f;
+	mTeamPlacement = 0;
+	mKillerName.Empty();
+	if (const auto* gameState = Cast<IIMultiplayerGameState>(GetWorld()->GetGameState()))
+		mNumTeamsInMatch = gameState->GetNumTeams();
+
 	MulticastCreateStatesMachine();
 	SetActorTickEnabled(true);
 	
@@ -363,4 +374,98 @@ UEventDispatcher* APlayerStateBase::GetEventDispatcher() const
 {
 	const auto gameInstance = Cast<UBattleRoyaleGameInstance>(GetGameInstance());
 	return gameInstance->GetEventDispatcher();
+}
+
+void APlayerStateBase::NotifyTeamEliminatedServer()
+{
+	if (mTeamPlacement == 0)
+		mTeamPlacement = UGameplayBlueprintFunctionLibrary::GetTeamPlacement(mDidWin, UGameplayBlueprintFunctionLibrary::GetNumOtherTeamsAlive(this));
+}
+
+void APlayerStateBase::NotifyDeathServer()
+{
+	StopTimeAliveServer();
+	const auto* gameState = GetWorld()->GetGameState();
+	if (!gameState || HasLivingTeammate())
+		return;
+
+	// The teammates who died before may open their stats later, when more teams have fallen.
+	for (const auto& playerState : gameState->PlayerArray)
+	{
+		auto* teammate = Cast<APlayerStateBase>(playerState.Get());
+		if (teammate && teammate->GetTeamId() == mTeamId)
+			teammate->NotifyTeamEliminatedServer();
+	}
+}
+
+void APlayerStateBase::StopTimeAliveServer()
+{
+	// Tests use player states that live outside any world.
+	const auto* world = GetWorld();
+	if (world && !mTimeAliveEnd.IsSet())
+		mTimeAliveEnd = world->GetTimeSeconds();
+}
+
+FMatchPlayerFacts APlayerStateBase::MakeMatchPlayerFacts() const
+{
+	FMatchPlayerFacts facts;
+	facts.PlayerId = GetPlayerId();
+	facts.TeamId = mTeamId;
+	facts.Name = GetPlayerNickName();
+	facts.NumKills = mNumKills;
+	facts.DamageDealt = mDamageDealt;
+	facts.TimeAlive = UGameplayBlueprintFunctionLibrary::GetTimeAlive(mMatchStartTime, mTimeAliveEnd, GetWorld()->GetTimeSeconds());
+	return facts;
+}
+
+bool APlayerStateBase::HasMatchEnded() const
+{
+	const auto* gameState = GetWorld()->GetGameState<AGameState>();
+	return gameState && gameState->HasMatchEnded();
+}
+
+void APlayerStateBase::SendMatchStatsServer()
+{
+	const auto* gameState = GetWorld()->GetGameState();
+	if (!gameState)
+		return;
+
+	TArray<FMatchPlayerFacts> players;
+	for (const auto& playerState : gameState->PlayerArray)
+	{
+		if (const auto* player = Cast<APlayerStateBase>(playerState.Get()))
+			players.Add(player->MakeMatchPlayerFacts());
+	}
+
+	if (!mDidWin)
+		NotifyTeamEliminatedServer();
+
+	auto stats = UGameplayBlueprintFunctionLibrary::MakeMatchStats(GetPlayerId(), players);
+	stats.DidWin = mDidWin;
+	stats.Placement = mDidWin ? UGameplayBlueprintFunctionLibrary::GetTeamPlacement(true, 0) : mTeamPlacement;
+	stats.NumTeams = mNumTeamsInMatch;
+	stats.KillerName = mKillerName;
+	stats.HasMatchEnded = HasMatchEnded();
+	// The match runs in the host's game: leaving before the end would close it for everyone.
+	const auto isHost = GetNetMode() == NM_ListenServer && IsLocalPlayer();
+	stats.CanLeave = !isHost || stats.HasMatchEnded;
+	ClientShowMatchStats(stats);
+}
+
+void APlayerStateBase::ClientShowMatchStats_Implementation(const FMatchStatsData& matchStats)
+{
+	if (IsLocalPlayer())
+		GetEventDispatcher()->OnShowMatchStats.Broadcast(matchStats);
+}
+
+void APlayerStateBase::ClientNotifyMatchEnded_Implementation()
+{
+	if (IsLocalPlayer())
+		GetEventDispatcher()->OnMatchEnded.Broadcast();
+}
+
+bool APlayerStateBase::IsLocalPlayer() const
+{
+	const auto* playerController = GetPlayerController();
+	return playerController && playerController->IsLocalController();
 }

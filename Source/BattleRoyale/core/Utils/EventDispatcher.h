@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
+#include "BattleRoyale/core/Utils/Stats/MatchStatsData.h"
 #include "BattleRoyale/core/Utils/Stats/PlayerStatsData.h"
 #include "Inventory/InventoryBag.h"
 #include "BattleRoyale/core/PickableObjects/IPickupObject.h"
@@ -34,6 +35,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRefreshCountDown, float, time);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSetVisibilityCountDown, bool, visible);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnShowStatsScreen, const FPlayerStatsData&, statsData);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnHideStatsScreen);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnShowMatchStats, const FMatchStatsData&, matchStats);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnMatchEnded);
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnShowInventoryScreen, const TScriptInterface<IIInventoryBag>, inventoryBag, const TScriptInterface<IPickupObject>, equippedObject);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnHideInventoryScreen);
@@ -122,6 +125,14 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category="Menu")
 	FOnHideStatsScreen OnHideStatsScreen;
+
+	// The match is over for the local player: result and stats of its team.
+	UPROPERTY(BlueprintAssignable, Category="Menu")
+	FOnShowMatchStats OnShowMatchStats;
+
+	// The match is over for everyone (OnGameOver is also sent when only the local player dies).
+	UPROPERTY(BlueprintAssignable, Category="Menu")
+	FOnMatchEnded OnMatchEnded;
 
 	UPROPERTY(BlueprintAssignable, Category="Inventory")
 	FOnShowInventoryScreen OnShowInventoryScreen;
